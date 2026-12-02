@@ -55,20 +55,14 @@
     '<input type="file" id="fPkg" accept=".json,application/json" hidden>' +
     '<input type="file" id="fPhoto" accept="image/*" multiple hidden>';
 
-  /* ---------- 앱 안 화면(카카오톡 등)이면 바깥 브라우저로 넘긴다: 위치·파일 저장이 막히기 때문 ---------- */
-  (function () {
-    var ua = navigator.userAgent, kakao = /KAKAOTALK/i.test(ua), other = /NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp|; wv\)/i.test(ua);
-    if (!kakao && !other) return;
+  /* ---------- 앱 안 화면(카카오톡 등) 확인: 파일 저장이 막히므로 QField 받기 때만 바깥 브라우저로 넘긴다 ---------- */
+  var inapp = (function () {
+    var ua = navigator.userAgent, kakao = /KAKAOTALK/i.test(ua), other = /NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|; wv\)/i.test(ua);
+    if (!kakao && !other) return null;
     var url = location.href.split("#")[0], android = /Android/i.test(ua);
-    var ext = kakao ? "kakaotalk://web/openExternal?url=" + encodeURIComponent(url)
-      : android ? "intent://" + url.replace(/^https?:\/\//, "") + "#Intent;scheme=https;package=com.android.chrome;end" : "";
-    var bar = document.createElement("div"); bar.id = "inapp";
-    bar.innerHTML = "<b>앱 안 화면으로 열렸습니다</b><span>여기서는 내 위치와 파일 저장이 막힙니다. " + (android ? "크롬" : "사파리") + "으로 열어 주세요.</span>" +
-      (ext ? '<a class="btn p" href="' + ext + '">' + (android ? "크롬" : "사파리") + "으로 열기</a>" : "<span>오른쪽 아래(또는 위) 메뉴에서 「다른 브라우저로 열기」를 누르세요.</span>");
-    document.body.appendChild(bar);
-    try { if (ext && !sessionStorage.getItem("inapp-tried")) { sessionStorage.setItem("inapp-tried", "1"); location.href = ext; } } catch (e) { }
+    return { name: android ? "크롬" : "사파리", ext: kakao ? "kakaotalk://web/openExternal?url=" + encodeURIComponent(url)
+      : android ? "intent://" + url.replace(/^https?:\/\//, "") + "#Intent;scheme=https;package=com.android.chrome;end" : "" };
   })();
-
   /* ---------- 지도 ---------- */
   var map = L.map("map", { zoomControl: false, attributionControl: true }).setView([36.5, 127.8], 7);
   if (!("ontouchstart" in window)) L.control.zoom({ position: "topleft" }).addTo(map);
@@ -565,6 +559,12 @@
       else if (a.a === "qf") {
         var pw = "", btn = e.target.closest("[data-a]"); try { pw = (JSON.parse(localStorage.getItem(MK)) || {}).pw || ""; } catch (x) { }
         if (!pw) return alert("암호로 연 뒤에 받을 수 있습니다.");
+        if (inapp) {
+          var ib = document.createElement("div"); ib.className = "dl";
+          ib.innerHTML = "<b>이 화면(앱 안 화면)에서는 파일 저장이 막혀 있습니다</b>" + (inapp.ext ? '<a class="btn p" href="' + inapp.ext + '">' + inapp.name + "으로 열어서 받기</a>" : "") +
+            "<small>" + inapp.name + "에서 암호를 한 번 입력한 뒤 「자료 → QField 파일 받기」를 누르세요." + (inapp.ext ? "" : " 화면 메뉴의 「다른 브라우저로 열기」를 쓰세요.") + "</small>";
+          btn.parentNode.insertBefore(ib, btn.nextSibling); btn.style.display = "none"; return;
+        }
         btn.textContent = "받는 중…";
         fetch(D.qfield, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("파일이 아직 올라와 있지 않습니다"); return r.arrayBuffer(); })
           .then(function (b) { return unlockRaw(b, pw); })
