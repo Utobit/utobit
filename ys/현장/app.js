@@ -166,7 +166,7 @@
     draw();
   }
   /* ---------- 도면 층(기초도면·특이사항): 켜고 끄기 ---------- */
-  var OVK = "field:" + PID + ":ov2", ovOn = {}, ovLayers = {}, cv = L.canvas({ padding: 0.3 });
+  var OVK = "field:" + PID + ":ov3", ovOn = {}, ovLayers = {}, cv = L.canvas({ padding: 0.3 });
   try { ovOn = JSON.parse(localStorage.getItem(OVK)) || {}; } catch (e) { }
   var ovIsOn = function (o) { return ovOn[o.id] == null ? !!o.on : !!ovOn[o.id]; };
   function ovBuild(o) {
@@ -183,11 +183,12 @@
   }
   function ovReset() { Object.keys(ovLayers).forEach(function (k) { map.removeLayer(ovLayers[k].shapes); map.removeLayer(ovLayers[k].labels); }); ovLayers = {}; }
   function ovApply() {
-    ((D && D.overlays) || []).forEach(function (o) {
+    /* 목록의 위쪽 층이 지도에서도 위에 오도록, 아래 층부터 다시 얹는다 */
+    ((D && D.overlays) || []).slice().reverse().forEach(function (o) {
       var on = ovIsOn(o), g = ovLayers[o.id];
       if (on && !g) g = ovLayers[o.id] = ovBuild(o);
       if (!g) return;
-      if (on) { g.shapes.addTo(map); if (map.getZoom() >= g.minZ) g.labels.addTo(map); else map.removeLayer(g.labels); }
+      if (on) { map.removeLayer(g.shapes); g.shapes.addTo(map); if (map.getZoom() >= g.minZ) g.labels.addTo(map); else map.removeLayer(g.labels); }
       else { map.removeLayer(g.shapes); map.removeLayer(g.labels); }
     });
     legend();
@@ -217,7 +218,7 @@
     openId = null;
     var ovs = D.overlays || [], h = '<div class="hd"><h2>도면 켜고 끄기</h2><button class="x" data-a="close">×</button></div><div class="bd ovp">';
     if (!ovs.length) h += '<p class="empty">이 사업에는 넣어 둔 도면이 없습니다.</p>';
-    ["특이사항", "기초도면"].forEach(function (grp) {
+    ["특이사항", "기초도면", "참고"].forEach(function (grp) {
       var gs = ovs.filter(function (o) { return o.group === grp; }); if (!gs.length) return;
       h += "<h3>" + grp + "</h3>" + gs.map(function (o) {
         return '<label class="sw"><input type="checkbox" data-ov="' + o.id + '"' + (ovIsOn(o) ? " checked" : "") + "><i></i><span>" + esc(o.name) +
