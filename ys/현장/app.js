@@ -1,0 +1,384 @@
+/* 현장조사 지도 — 사업별 공통 화면.
+   사업 폴더(예: 001/)의 index.html이 window.FIELD_PROJECT = {id} 를 정하고 이 파일을 부른다.
+   자료는 ① 같은 폴더의 data.json ② 없으면 휴대폰에 불러온 자료 파일(기기에만 저장) 순으로 읽는다.
+   현장에서 지정한 위치·추가한 지점·찍은 사진은 이 기기 안에만 저장된다(서버로 보내지 않음). */
+(function () {
+  "use strict";
+  var PID = (window.FIELD_PROJECT || {}).id || "000";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  var EK = "field:" + PID + ":edits";
+
+  /* ---------- 기기 저장소(IndexedDB) ---------- */
+  var dbp = new Promise(function (res, rej) {
+    var q = indexedDB.open("field-survey", 1);
+    q.onupgradeneeded = function () {
+      var d = q.result;
+      d.createObjectStore("pkg");
+      var s = d.createObjectStore("photos", { keyPath: "key", autoIncrement: true });
+      s.createIndex("spot", "spot");
+    };
+    q.onsuccess = function () { res(q.result); };
+    q.onerror = function () { rej(q.error); };
+  });
+  function idb(store, mode, fn) {
+    return dbp.then(function (d) {
+      return new Promise(function (res, rej) {
+        var tx = d.transaction(store, mode), out = fn(tx.objectStore(store));
+        tx.oncomplete = function () { res(out instanceof IDBRequest ? out.result : out); };
+        tx.onerror = function () { rej(tx.error); };
+      });
+    });
+  }
+  var photosOf = function (sid) { return idb("photos", "readonly", function (s) { return s.index("spot").getAll(PID + "/" + sid); }); };
+  var photoCounts = function () {
+    return idb("photos", "readonly", function (s) { return s.getAll(); }).then(function (all) {
+      var m = {};
+      (all || []).forEach(function (p) { if (p.spot.indexOf(PID + "/") === 0) { var k = p.spot.slice(PID.length + 1); m[k] = (m[k] || 0) + 1; } });
+      return m;
+    });
+  };
+
+  /* ---------- 화면 뼈대 ---------- */
+  $("#app").innerHTML =
+    '<div id="bar"><div class="t"><b id="pname">현장조사</b><small id="pnote"></small></div>' +
+    '<button id="bList">목록</button><button id="bMenu">자료</button></div>' +
+    '<div id="chips"></div>' +
+    '<div id="mapwrap"><div id="map"></div><div id="hint"></div><div id="gps">위치 확인 전</div>' +
+    '<div id="fabs"><button id="fEdit" class="edit">위치<br>지정</button><button id="fBase">항공<br>사진</button>' +
+    '<button id="fSite">사업지</button><button id="fMe">내<br>위치</button></div>' +
+    '<div id="sheet" class="sheet"></div>' +
+    '<div id="load"><b>이 기기에 사업 자료가 없습니다</b><p>받은 자료 파일(.json)을 불러오면 이 휴대폰에만 저장되고, 다음부터는 바로 열립니다.</p>' +
+    '<button class="btn p" id="bImport">자료 파일 불러오기</button></div></div>' +
+    '<div id="viewer"><div class="top"><span id="vcap"></span><button id="vzoom">확대</button><button id="vdel" style="display:none">삭제</button><button id="vclose">닫기</button></div>' +
+    '<div class="img" id="vimg"><img alt=""></div><div class="nav"><button id="vprev">‹ 이전</button><button id="vnext">다음 ›</button></div></div>' +
+    '<input type="file" id="fPkg" accept=".json,application/json" hidden>' +
+    '<input type="file" id="fPhoto" accept="image/*" multiple hidden>';
+
+  /* ---------- 지도 ---------- */
+  var map = L.map("map", { zoomControl: false, attributionControl: true }).setView([36.5, 127.8], 7);
+  L.control.zoom({ position: "topleft" }).addTo(map);
+  L.control.scale({ imperial: false, position: "topright" }).addTo(map);
+  var baseStreet = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 20, maxNativeZoom: 19, attribution: "© OpenStreetMap" });
+  var baseAir = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 20, maxNativeZoom: 18, attribution: "© Esri" });
+  baseStreet.addTo(map);
+  var air = false;
+  $("#fBase").onclick = function () {
+    air = !air;
+    map.removeLayer(air ? baseStreet : baseAir); (air ? baseAir : baseStreet).addTo(map);
+    this.classList.toggle("on", air);
+  };
+
+  var D = null, edits = { pos: {}, added: [] }, markers = {}, hidden = {}, counts = {}, bounds = null, boundaryLayer = null;
+  try { edits = JSON.parse(localStorage.getItem(EK)) || edits; } catch (e) { }
+  var saveEdits = function () { localStorage.setItem(EK, JSON.stringify(edits)); };
+
+  function allSpots() {
+    return D.spots.concat(edits.added || []).map(function (s) {
+      var p = edits.pos[s.id];
+      return p ? Object.assign({}, s, { lat: p[0], lng: p[1], moved: true }) : s;
+    });
+  }
+  var spotById = function (id) { return allSpots().filter(function (s) { return s.id === id; })[0]; };
+  var catOf = function (s) { return D.categories[s.cat] || { label: s.cat, color: "#555" }; };
+
+  function icon(s) {
+    var c = catOf(s), sq = s.cat === "quiet" ? " sq" : "", has = (counts[s.id] || (s.images || []).length) ? " has" : "";
+    return L.divIcon({ className: "", iconSize: [28, 28], iconAnchor: s.cat === "quiet" ? [14, 14] : [14, 28],
+      html: '<div class="pin' + sq + has + '" style="background:' + c.color + '"><span>' + esc(s.label || "") + "</span></div>" });
+  }
+
+  function draw() {
+    Object.keys(markers).forEach(function (k) { map.removeLayer(markers[k]); });
+    markers = {};
+    allSpots().forEach(function (s) {
+      if (s.lat == null || hidden[s.cat]) return;
+      var m = L.marker([s.lat, s.lng], { icon: icon(s), draggable: false }).addTo(map);
+      m.bindTooltip(s.name, { direction: "top", offset: [0, s.cat === "quiet" ? -14 : -28], className: "lbl" });
+      m.on("click", function () { openSpot(s.id); });
+      markers[s.id] = m;
+    });
+    chips();
+  }
+
+  function chips() {
+    var n = {}; allSpots().forEach(function (s) { n[s.cat] = (n[s.cat] || 0) + 1; });
+    $("#chips").innerHTML = Object.keys(D.categories).map(function (k) {
+      var c = D.categories[k];
+      return '<button data-c="' + k + '" class="' + (hidden[k] ? "" : "on") + '"><i style="background:' + c.color + '"></i>' + esc(c.label) + " " + (n[k] || 0) + "</button>";
+    }).join("") + ((D.refs || []).length ? '<button data-ref="1" class="on">참고도면 ' + D.refs.length + "</button>" : "");
+  }
+  $("#chips").onclick = function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.ref) { view((D.refs || []).map(function (r) { return { src: r.src, cap: r.title }; }), 0); return; }
+    hidden[b.dataset.c] = !hidden[b.dataset.c]; draw();
+  };
+
+  function start(data) {
+    D = data;
+    $("#load").classList.remove("on");
+    $("#pname").textContent = D.name; $("#pnote").textContent = (D.note || "") + " · " + D.id;
+    document.title = "현장조사 " + D.id + " " + D.name;
+    if (boundaryLayer) map.removeLayer(boundaryLayer);
+    if (D.boundary && D.boundary.length) {
+      boundaryLayer = L.polygon(D.boundary, { color: "#ff0000", weight: 3, fillColor: "#ff0000", fillOpacity: 0.06, interactive: false }).addTo(map);
+      bounds = boundaryLayer.getBounds();
+    }
+    toSite();
+    photoCounts().then(function (m) { counts = m; draw(); });
+    draw();
+  }
+  function toSite() {
+    if (!D) return;
+    follow(false);
+    if (bounds) map.fitBounds(bounds.pad(0.35)); else map.setView(D.center, 16);
+  }
+  $("#fSite").onclick = toSite;
+
+  /* ---------- 자료 읽기 ---------- */
+  fetch("data.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw 0; return r.json(); })
+    .then(start)
+    .catch(function () {
+      idb("pkg", "readonly", function (s) { return s.get(PID); }).then(function (p) { if (p) start(p); else tryLocked(); });
+    });
+  /* 암호로 잠긴 자료(data.enc): 암호를 한 번 넣으면 풀어서 이 기기에 저장한다. 형식은 작업도구\encrypt_field_data.ps1 참고 */
+  function unlock(buf, pw) {
+    var u = new Uint8Array(buf), n = u.length, C = crypto.subtle;
+    return C.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"])
+      .then(function (k) { return C.deriveBits({ name: "PBKDF2", salt: u.slice(0, 16), iterations: 310000, hash: "SHA-256" }, k, 512); })
+      .then(function (bits) {
+        var b = new Uint8Array(bits);
+        return Promise.all([C.importKey("raw", b.slice(0, 32), "AES-CBC", false, ["decrypt"]), C.importKey("raw", b.slice(32), { name: "HMAC", hash: "SHA-256" }, false, ["verify"])]);
+      })
+      .then(function (ks) {
+        return C.verify("HMAC", ks[1], u.slice(n - 32), u.slice(0, n - 32)).then(function (ok) {
+          if (!ok) throw new Error("암호가 맞지 않습니다");
+          return C.decrypt({ name: "AES-CBC", iv: u.slice(16, 32) }, ks[0], u.slice(32, n - 32));
+        });
+      })
+      .then(function (pt) { return JSON.parse(new TextDecoder().decode(pt)); });
+  }
+  function tryLocked() {
+    var L = $("#load");
+    fetch("data.enc", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (buf) {
+      L.innerHTML = '<b>암호를 입력하세요</b><p>한 번 입력하면 이 휴대폰에 저장되어 다음부터는 바로 열립니다.</p>' +
+        '<input id="pw" type="password" autocomplete="off" style="font-size:1.1rem;padding:10px 12px;border:1px solid #9aa7ba;border-radius:9px;width:220px;text-align:center">' +
+        '<button class="btn p" id="bPw">열기</button><p id="pwMsg" style="color:#b42318"></p>';
+      L.classList.add("on");
+      var go = function () {
+        var pw = $("#pw").value; if (!pw) return;
+        $("#pwMsg").textContent = "확인 중…";
+        unlock(buf, pw).then(function (p) { return idb("pkg", "readwrite", function (s) { s.put(p, PID); }).then(function () { start(p); }); })
+          .catch(function (e) { $("#pwMsg").textContent = (e && e.message) || "열지 못했습니다"; });
+      };
+      $("#bPw").onclick = go;
+      $("#pw").onkeydown = function (e) { if (e.key === "Enter") go(); };
+      var m = /[#&]pw=([^&]+)/.exec(location.hash);
+      if (m) { $("#pw").value = decodeURIComponent(m[1]); history.replaceState(null, "", location.pathname); go(); }
+    }).catch(function () { L.classList.add("on"); });
+  }
+  $("#load").addEventListener("click", function (e) { if (e.target.id === "bImport") $("#fPkg").click(); });
+  $("#fPkg").onchange = function () {
+    var f = this.files[0]; if (!f) return;
+    f.text().then(function (t) {
+      var p = JSON.parse(t);
+      if (!p.spots || !p.center) throw new Error("현장조사 자료 파일이 아닙니다");
+      if (p.id !== PID && !confirm("자료의 사업 번호(" + p.id + ")가 이 주소(" + PID + ")와 다릅니다. 그래도 불러올까요?")) return;
+      return idb("pkg", "readwrite", function (s) { s.put(p, PID); }).then(function () { start(p); });
+    }).catch(function (e) { alert("불러오지 못했습니다: " + e.message); });
+    this.value = "";
+  };
+
+  /* ---------- 내 위치 ---------- */
+  var me = null, meMarker = null, meCircle = null, following = false, firstFix = true;
+  function follow(on) { following = on; $("#fMe").classList.toggle("on", on); }
+  function gps(msg, err) { var g = $("#gps"); g.textContent = msg; g.classList.toggle("err", !!err); }
+  function startGps() {
+    if (!window.isSecureContext) { gps("위치 기능은 https 주소에서만 됩니다", true); return; }
+    if (!navigator.geolocation) { gps("이 브라우저는 위치 기능이 없습니다", true); return; }
+    gps("위치 찾는 중… (허용을 눌러 주세요)");
+    navigator.geolocation.watchPosition(function (p) {
+      me = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, t: p.timestamp };
+      var ll = [me.lat, me.lng];
+      if (!meMarker) {
+        meCircle = L.circle(ll, { radius: me.acc, color: "#1a73e8", weight: 1, fillOpacity: 0.12, interactive: false }).addTo(map);
+        meMarker = L.marker(ll, { icon: L.divIcon({ className: "", html: '<div class="medot"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), zIndexOffset: 1000, interactive: false }).addTo(map);
+      } else { meMarker.setLatLng(ll); meCircle.setLatLng(ll); meCircle.setRadius(me.acc); }
+      var txt = "내 위치 오차 ±" + Math.round(me.acc) + "m";
+      if (D && D.center) txt += " · 사업지 중심까지 " + fmtDist(dist(me, { lat: D.center[0], lng: D.center[1] }));
+      gps(txt, false);
+      if (following) map.setView(ll, Math.max(map.getZoom(), 17));
+      if (firstFix) { firstFix = false; if (bounds && D) map.fitBounds(bounds.extend(ll).pad(0.2)); }
+      if (openId) renderSpot(openId, true);
+    }, function (e) {
+      gps(e.code === 1 ? "위치 권한이 꺼져 있습니다. 브라우저 설정에서 이 사이트의 위치를 허용해 주세요" : e.code === 2 ? "위치를 잡지 못했습니다(GPS 신호 약함)" : "위치 응답이 늦습니다. 다시 시도 중…", true);
+    }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+  }
+  $("#fMe").onclick = function () {
+    if (!me) { startGps(); return; }
+    follow(!following);
+    if (following) map.setView([me.lat, me.lng], Math.max(map.getZoom(), 17));
+  };
+  map.on("dragstart", function () { follow(false); });
+  startGps();
+
+  function dist(a, b) {
+    var R = 6371008.8, r = Math.PI / 180, dy = (b.lat - a.lat) * r, dx = (b.lng - a.lng) * r;
+    var h = Math.sin(dy / 2) * Math.sin(dy / 2) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dx / 2) * Math.sin(dx / 2);
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  function bearing(a, b) {
+    var r = Math.PI / 180, y = Math.sin((b.lng - a.lng) * r) * Math.cos(b.lat * r);
+    var x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lng - a.lng) * r);
+    var d = (Math.atan2(y, x) / r + 360) % 360;
+    return ["북", "북동", "동", "남동", "남", "남서", "서", "북서"][Math.round(d / 45) % 8] + "쪽 " + Math.round(d) + "°";
+  }
+  var fmtDist = function (m) { return m >= 1000 ? (m / 1000).toFixed(2) + "km" : Math.round(m) + "m"; };
+
+  /* ---------- 지점 창 ---------- */
+  var openId = null, sheet = $("#sheet");
+  function closeSheet() { sheet.classList.remove("on"); openId = null; }
+  function openSpot(id) {
+    openId = id; renderSpot(id);
+    var s = spotById(id);
+    if (s && s.lat != null) map.panTo([s.lat, s.lng]);
+  }
+  function renderSpot(id, keepScroll) {
+    var s = spotById(id); if (!s) return closeSheet();
+    var c = catOf(s), top = keepScroll && $(".bd", sheet) ? $(".bd", sheet).scrollTop : 0;
+    photosOf(id).then(function (mine) {
+      if (openId !== id) return;
+      var imgs = (s.images || []).map(function (im) { return typeof im === "string" ? { src: im, cap: "" } : im; })
+        .concat((mine || []).map(function (p) { return { src: URL.createObjectURL(p.blob), cap: p.cap, key: p.key }; }));
+      var h = '<div class="hd"><h2><em style="background:' + c.color + '">' + esc(c.label) + "</em>" + esc(s.name) + '</h2><button class="x" data-a="close">×</button></div><div class="bd">';
+      if (s.lat == null) h += '<div class="warn">이 지점은 받은 자료에 좌표가 없어 아직 지도에 표시되지 않았습니다. 현장에 서서 「내 위치로 지정」을 누르거나, 「지도에서 지정」으로 찍어 주세요.</div>';
+      if (s.approx && !s.moved) h += '<div class="warn">초안의 조망점 위치도 그림에서 읽은 대략 위치입니다(오차 수십 m). 실제 촬영 지점에 서서 「내 위치로 지정」을 누르면 바로잡힙니다.</div>';
+      if (s.lat != null && me) h += '<div class="dist">내 위치에서 <b>' + fmtDist(dist(me, s)) + "</b> · " + bearing(me, s) + (s.moved ? " · 현장 지정 위치" : "") + "</div>";
+      else if (s.moved) h += '<div class="dist">현장 지정 위치</div>';
+      h += '<dl class="kv">' + (s.info || []).map(function (kv) { return "<dt>" + esc(kv[0]) + "</dt><dd>" + esc(kv[1]) + "</dd>"; }).join("") +
+        (s.lat != null ? "<dt>경위도</dt><dd>" + s.lat.toFixed(6) + ", " + s.lng.toFixed(6) + "</dd>" : "") + "</dl>";
+      h += '<div class="btns"><button class="btn p" data-a="photo">사진 추가</button><button class="btn" data-a="here">내 위치로 지정</button><button class="btn" data-a="pick">지도에서 지정</button>' +
+        (s.lat != null ? '<button class="btn" data-a="go">지도에서 보기</button>' : "") +
+        (s.moved ? '<button class="btn d" data-a="reset">지정 취소</button>' : "") + (s.added ? '<button class="btn d" data-a="del">지점 삭제</button>' : "") + "</div>";
+      h += '<div class="sec">사진 ' + imgs.length + "장</div>";
+      h += imgs.length ? '<div class="grid">' + imgs.map(function (im, i) { return '<div class="ph" data-i="' + i + '"><img loading="lazy" src="' + esc(im.src) + '" alt="">' + (im.cap ? "<small>" + esc(im.cap) + "</small>" : "") + "</div>"; }).join("") + "</div>"
+        : '<div class="empty">아직 사진이 없습니다.</div>';
+      sheet.innerHTML = h + "</div>"; sheet.classList.add("on"); $(".bd", sheet).scrollTop = top;
+      sheet.onclick = function (e) {
+        var ph = e.target.closest(".ph"); if (ph) return view(imgs, +ph.dataset.i, id);
+        var a = (e.target.closest("[data-a]") || {}).dataset; if (!a) return;
+        if (a.a === "close") closeSheet();
+        else if (a.a === "go") { closeSheet(); map.setView([s.lat, s.lng], 18); }
+        else if (a.a === "photo") { photoFor = id; $("#fPhoto").click(); }
+        else if (a.a === "here") { if (!me) return alert("아직 내 위치를 잡지 못했습니다."); if (me.acc > 30 && !confirm("현재 위치 오차가 ±" + Math.round(me.acc) + "m입니다. 그래도 지정할까요?")) return; setPos(id, me.lat, me.lng); }
+        else if (a.a === "pick") { pickFor = id; closeSheet(); hint("지도를 눌러 「" + s.name + "」 위치를 지정하세요"); }
+        else if (a.a === "reset") { delete edits.pos[id]; saveEdits(); draw(); renderSpot(id); }
+        else if (a.a === "del" && confirm("이 지점을 삭제할까요? 붙인 사진은 기기에 남습니다.")) { edits.added = edits.added.filter(function (x) { return x.id !== id; }); delete edits.pos[id]; saveEdits(); closeSheet(); draw(); }
+      };
+    });
+  }
+  function setPos(id, lat, lng) { edits.pos[id] = [+lat.toFixed(7), +lng.toFixed(7)]; saveEdits(); draw(); openSpot(id); }
+
+  /* ---------- 위치 지정·지점 추가 ---------- */
+  var pickFor = null, addMode = false;
+  function hint(t) { var h = $("#hint"); h.textContent = t || ""; h.style.display = t ? "block" : "none"; }
+  $("#fEdit").onclick = function () {
+    addMode = !addMode; pickFor = null; this.classList.toggle("on", addMode);
+    hint(addMode ? "지도를 눌러 새 지점을 추가하세요 (다시 누르면 끝)" : "");
+  };
+  map.on("click", function (e) {
+    if (pickFor) { var id = pickFor; pickFor = null; hint(""); setPos(id, e.latlng.lat, e.latlng.lng); return; }
+    if (!addMode) { if (openId) closeSheet(); return; }
+    var keys = Object.keys(D.categories), msg = "종류 번호를 고르세요\n" + keys.map(function (k, i) { return (i + 1) + ". " + D.categories[k].label; }).join("\n");
+    var n = +prompt(msg, "3"); if (!n || !keys[n - 1]) return;
+    var name = prompt("지점 이름", D.categories[keys[n - 1]].label + " " + ((edits.added || []).length + 1)); if (!name) return;
+    var s = { id: "a" + Date.now(), cat: keys[n - 1], label: "+", name: name, lat: +e.latlng.lat.toFixed(7), lng: +e.latlng.lng.toFixed(7), info: [["비고", "현장에서 추가"]], images: [], added: true };
+    edits.added = (edits.added || []).concat([s]); saveEdits(); draw(); openSpot(s.id);
+  });
+
+  /* ---------- 사진 ---------- */
+  var photoFor = null;
+  function shrink(file) {
+    return new Promise(function (res) {
+      var u = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        var k = Math.min(1, 2400 / Math.max(im.width, im.height)), cv = document.createElement("canvas");
+        cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k);
+        cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(u);
+        cv.toBlob(function (b) { res(b || file); }, "image/jpeg", 0.88);
+      };
+      im.onerror = function () { URL.revokeObjectURL(u); res(file); };
+      im.src = u;
+    });
+  }
+  $("#fPhoto").onchange = function () {
+    var files = [].slice.call(this.files), id = photoFor; this.value = "";
+    if (!files.length || !id) return;
+    Promise.all(files.map(function (f) {
+      return shrink(f).then(function (b) {
+        var d = new Date(), cap = (d.getMonth() + 1) + "/" + d.getDate() + " " + ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
+        return idb("photos", "readwrite", function (s) { s.add({ spot: PID + "/" + id, blob: b, cap: cap, name: f.name, t: Date.now(), at: me ? [me.lat, me.lng, Math.round(me.acc)] : null }); });
+      });
+    })).then(function () { return photoCounts(); }).then(function (m) { counts = m; draw(); if (openId === id) renderSpot(id); })
+      .catch(function (e) { alert("사진을 저장하지 못했습니다: " + (e && e.message || e)); });
+  };
+
+  var V = { list: [], i: 0, spot: null };
+  function view(list, i, spot) { V = { list: list, i: i, spot: spot }; $("#viewer").classList.add("on"); show(); }
+  function show() {
+    var im = V.list[V.i]; if (!im) return $("#viewer").classList.remove("on");
+    $("#vimg img").src = im.src; $("#vimg").classList.remove("z"); $("#vzoom").textContent = "확대";
+    $("#vcap").textContent = (V.i + 1) + " / " + V.list.length + (im.cap ? "  " + im.cap : "");
+    $("#vdel").style.display = im.key ? "" : "none";
+  }
+  $("#vclose").onclick = function () { $("#viewer").classList.remove("on"); };
+  $("#vprev").onclick = function () { V.i = (V.i - 1 + V.list.length) % V.list.length; show(); };
+  $("#vnext").onclick = function () { V.i = (V.i + 1) % V.list.length; show(); };
+  $("#vzoom").onclick = function () { var z = $("#vimg").classList.toggle("z"); this.textContent = z ? "맞춤" : "확대"; };
+  $("#vdel").onclick = function () {
+    var im = V.list[V.i]; if (!im || !im.key || !confirm("이 사진을 삭제할까요?")) return;
+    idb("photos", "readwrite", function (s) { s.delete(im.key); }).then(photoCounts).then(function (m) {
+      counts = m; draw(); $("#viewer").classList.remove("on"); if (V.spot) renderSpot(V.spot);
+    });
+  };
+
+  /* ---------- 목록·자료 ---------- */
+  $("#bList").onclick = function () {
+    if (!D) return;
+    openId = null;
+    var h = '<div class="hd"><h2>지점 목록</h2><button class="x" data-a="close">×</button></div><div class="bd list">';
+    Object.keys(D.categories).forEach(function (k) {
+      var ss = allSpots().filter(function (s) { return s.cat === k; }); if (!ss.length) return;
+      h += "<h3>" + esc(D.categories[k].label) + " " + ss.length + "</h3>" + ss.map(function (s) {
+        var n = (counts[s.id] || 0) + (s.images || []).length;
+        return '<div class="row" data-id="' + s.id + '"><i style="background:' + D.categories[k].color + '">' + esc(s.label || "") + "</i><span>" + esc(s.name) + "</span>" +
+          (s.lat == null ? '<small class="no">위치 미지정</small>' : "<small>" + (me ? fmtDist(dist(me, s)) + " · " : "") + "사진 " + n + "</small>") + "</div>";
+      }).join("");
+    });
+    sheet.innerHTML = h + "</div>"; sheet.classList.add("on");
+    sheet.onclick = function (e) {
+      if (e.target.closest("[data-a=close]")) return closeSheet();
+      var r = e.target.closest(".row"); if (r) openSpot(r.dataset.id);
+    };
+  };
+  $("#bMenu").onclick = function () {
+    openId = null;
+    sheet.innerHTML = '<div class="hd"><h2>자료</h2><button class="x" data-a="close">×</button></div><div class="bd">' +
+      '<div class="btns"><button class="btn" data-a="imp">자료 파일 불러오기</button><button class="btn" data-a="exp">현장 기록 내보내기</button></div>' +
+      '<p class="empty">현장에서 지정한 위치, 추가한 지점, 찍은 사진은 이 휴대폰 안에만 저장됩니다. 「현장 기록 내보내기」는 위치·지점 기록(사진 제외)을 파일로 저장합니다.' +
+      (D && D.source ? "<br><br>자료 출처: " + esc(D.source) : "") + "</p></div>";
+    sheet.classList.add("on");
+    sheet.onclick = function (e) {
+      var a = (e.target.closest("[data-a]") || {}).dataset; if (!a) return;
+      if (a.a === "close") closeSheet();
+      else if (a.a === "imp") $("#fPkg").click();
+      else if (a.a === "exp") {
+        var out = { project: PID, name: D && D.name, exported: new Date().toISOString(), positions: edits.pos, added: edits.added, spots: D ? allSpots().map(function (s) { return { id: s.id, name: s.name, cat: s.cat, lat: s.lat, lng: s.lng, photos: counts[s.id] || 0 }; }) : [] };
+        var a2 = document.createElement("a");
+        a2.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: "application/json" }));
+        a2.download = "현장기록_" + PID + "_" + new Date().toISOString().slice(0, 10) + ".json"; a2.click();
+      }
+    };
+  };
+})();
