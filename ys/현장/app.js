@@ -44,7 +44,7 @@
     '<div id="bar"><div class="t"><b id="pname">현장조사</b><small id="pnote"></small></div>' +
     '<button id="bOv">도면</button><button id="bList">목록</button><button id="bMenu">자료</button></div>' +
     '<div id="chips"></div>' +
-    '<div id="mapwrap"><div id="map"></div><div id="hint"></div><div id="gps">위치 확인 전</div>' +
+    '<div id="mapwrap"><div id="map"></div><div id="hint"></div><div id="legend"></div><div id="gps">위치 확인 전</div>' +
     '<div id="fabs"><button id="fEdit" class="edit">위치<br>지정</button><button id="fBase">항공<br>사진</button>' +
     '<button id="fSite">사업지</button><button id="fMe">내<br>위치</button></div>' +
     '<div id="sheet" class="sheet"></div>' +
@@ -158,7 +158,19 @@
       if (on) { g.shapes.addTo(map); if (map.getZoom() >= g.minZ) g.labels.addTo(map); else map.removeLayer(g.labels); }
       else { map.removeLayer(g.shapes); map.removeLayer(g.labels); }
     });
+    legend();
   }
+  /* 켜 둔 도면의 범례를 지도 왼쪽 위에 바로 보여 준다(제목을 누르면 접힘) */
+  var lgFold = false;
+  function legend() {
+    var el = $("#legend"), on = ((D && D.overlays) || []).filter(function (o) { return o.legend && ovIsOn(o); });
+    if (!on.length) { el.style.display = "none"; return; }
+    el.style.display = "block"; el.className = lgFold ? "fold" : "";
+    el.innerHTML = '<div class="lt">범례<span>' + (lgFold ? "펴기" : "접기") + "</span></div>" + (lgFold ? "" : on.map(function (o) {
+      return "<h4>" + esc(o.name) + '</h4><div class="li">' + o.legend.map(function (l) { return '<span><b class="' + (l[2] || "") + '" style="background:' + l[1] + '"></b>' + esc(l[0]) + "</span>"; }).join("") + "</div>";
+    }).join(""));
+  }
+  $("#legend").onclick = function (e) { if (e.target.closest(".lt")) { lgFold = !lgFold; legend(); } };
   map.on("zoomend", ovApply);
   function openArea(o, f, at) {
     areaAt = Date.now(); openId = null;
@@ -543,8 +555,17 @@
         fetch(D.qfield, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("파일이 아직 올라와 있지 않습니다"); return r.arrayBuffer(); })
           .then(function (b) { return unlockRaw(b, pw); })
           .then(function (pt) {
-            var l = document.createElement("a"); l.href = URL.createObjectURL(new Blob([pt], { type: "application/zip" }));
-            l.download = "fieldsurvey_" + PID + "_qfield.zip"; l.click(); btn.textContent = "QField 파일 받기(.zip)";
+            /* 자동 내려받기는 막는 브라우저가 많아, 준비된 파일을 사용자가 직접 누르는 링크와 공유 버튼으로 내놓는다 */
+            var name = "fieldsurvey_" + PID + "_qfield.zip", file = null, box = document.createElement("div");
+            try { file = new File([pt], name, { type: "application/zip" }); } catch (x) { }
+            box.className = "dl";
+            box.innerHTML = "<b>QField 파일 준비됨 (" + (pt.byteLength / 1048576).toFixed(1) + 'MB)</b><a class="btn p" download="' + name + '">휴대폰에 저장</a>' +
+              (file && navigator.canShare && navigator.canShare({ files: [file] }) ? '<button class="btn" data-a="qfs">공유 · QField로 보내기</button>' : "") +
+              "<small>저장이 안 되면 크롬(안드로이드)·사파리(아이폰)로 이 주소를 열어 다시 해 보세요. 카카오톡 안 화면에서는 파일 저장이 막힙니다.</small>";
+            $("a", box).href = URL.createObjectURL(new Blob([pt], { type: "application/octet-stream" }));
+            var sb = $("[data-a=qfs]", box);
+            if (sb) sb.onclick = function (ev) { ev.stopPropagation(); navigator.share({ files: [file], title: name }).catch(function () { }); };
+            btn.parentNode.insertBefore(box, btn.nextSibling); btn.style.display = "none";
           }).catch(function (x) { btn.textContent = "QField 파일 받기(.zip)"; alert("받지 못했습니다: " + (x && x.message || x)); });
       }
       else if (a.a === "exp") {

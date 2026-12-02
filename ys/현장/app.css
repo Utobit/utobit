@@ -172,3 +172,18 @@ button:active{transform:scale(.95);filter:brightness(.92)}
 .sw span{flex:1;font-size:1rem;font-weight:700}
 .sw small{display:block;font-weight:400;font-size:.72rem;color:var(--muted);line-height:1.7;margin-top:2px}
 .sw small b{display:inline-block;width:11px;height:11px;border-radius:2px;margin:0 3px 0 6px;vertical-align:-1px;border:1px solid rgba(0,0,0,.25)}
+/* 지도 위 범례 */
+#legend{display:none;position:absolute;left:8px;top:8px;z-index:850;background:rgba(255,255,255,.93);border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.28);padding:6px 9px 8px;max-width:62%;max-height:46%;overflow:auto;font-size:.68rem;line-height:1.5}
+#legend .lt{display:flex;justify-content:space-between;gap:14px;font-weight:800;font-size:.74rem;padding:2px 0}
+#legend .lt span{color:var(--muted);font-weight:400}
+#legend.fold{padding:5px 9px}
+#legend h4{font-size:.68rem;color:var(--muted);margin:5px 0 2px;border-top:1px solid #e3e8ef;padding-top:4px}
+#legend .li{display:grid;grid-template-columns:1fr 1fr;gap:1px 10px}
+#legend .li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#legend .li b{display:inline-block;width:13px;height:13px;border-radius:2px;border:1px solid rgba(0,0,0,.3);margin-right:5px;vertical-align:-2px}
+#legend .li b.ln{height:4px;border:0;border-radius:0;vertical-align:3px}
+#legend .li span{white-space:normal;overflow:visible;line-height:1.35;padding:1px 0}
+.dl{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--soft);border-radius:10px;padding:10px}
+.dl b{flex-basis:100%;font-size:.9rem}
+.dl a.btn{text-decoration:none;display:inline-flex;align-items:center}
+.dl small{flex-basis:100%;color:var(--muted);font-size:.74rem;line-height:1.5}
