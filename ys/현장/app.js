@@ -8,6 +8,16 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   var EK = "field:" + PID + ":edits";
+  /* 휴대폰이 「데스크톱 사이트」처럼 넓은 화면(가로 900칸 이상)으로 그릴 때는 글자·버튼이 깨알만 해진다. 그 배율만큼 화면 요소를 키운다 */
+  var UI = (function () {
+    var w = window.innerWidth, sw = Math.min(screen.width || w, screen.height || w);
+    if (!(navigator.maxTouchPoints > 0)) return 1;
+    if (sw < w * 0.8) return Math.min(3.2, w / Math.max(sw, 360));
+    if (w >= 900 && window.innerHeight > w && (window.devicePixelRatio || 1) <= 1.3) return w / 400;
+    return 1;
+  })();
+  document.documentElement.style.setProperty("--ui", UI);
+  if (UI > 1.15) document.documentElement.classList.add("big"); else UI = 1;
 
   /* ---------- 기기 저장소(IndexedDB) ---------- */
   var dbp = new Promise(function (res, rej) {
@@ -67,8 +77,9 @@
   var map = L.map("map", { zoomControl: false, attributionControl: true }).setView([36.5, 127.8], 7);
   if (!("ontouchstart" in window)) L.control.zoom({ position: "topleft" }).addTo(map);
   L.control.scale({ imperial: false, position: "topright" }).addTo(map);
-  var baseStreet = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 20, maxNativeZoom: 19, attribution: "© OpenStreetMap" });
-  var baseAir = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 20, maxNativeZoom: 18, attribution: "© Esri" });
+  var TS = UI >= 1.6 ? { tileSize: 512, zoomOffset: -1 } : {};
+  var baseStreet = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", Object.assign({ maxZoom: 21, maxNativeZoom: 19, attribution: "© OpenStreetMap" }, TS));
+  var baseAir = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", Object.assign({ maxZoom: 21, maxNativeZoom: 18, attribution: "© Esri" }, TS));
   baseAir.addTo(map);
   var air = true; $("#fBase").classList.add("on");
   $("#fBase").onclick = function () {
@@ -96,7 +107,7 @@
 
   function icon(s) {
     var c = catOf(s), sq = s.cat === "quiet" ? " sq" : "", has = (counts[s.id] ? " has" : "") + (edits.visits[s.id] ? " vis" : "");
-    return L.divIcon({ className: "", iconSize: [38, 38], iconAnchor: s.cat === "quiet" ? [19, 19] : [19, 38],
+    return L.divIcon({ className: "", iconSize: [38 * UI, 38 * UI], iconAnchor: s.cat === "quiet" ? [19 * UI, 19 * UI] : [19 * UI, 38 * UI],
       html: '<div class="pin' + sq + has + '" style="background:' + c.color + '"><span>' + esc(s.label || "") + "</span></div>" });
   }
 
@@ -106,7 +117,7 @@
     allSpots().forEach(function (s) {
       if (s.lat == null || hidden[s.cat]) return;
       var m = L.marker([s.lat, s.lng], { icon: icon(s), draggable: false }).addTo(map);
-      m.bindTooltip(s.name, { direction: "top", offset: [0, s.cat === "quiet" ? -19 : -38], className: "lbl" });
+      m.bindTooltip(s.name, { direction: "top", offset: [0, (s.cat === "quiet" ? -19 : -38) * UI], className: "lbl" });
       m.on("click", function () { openSpot(s.id); });
       markers[s.id] = m;
     });
@@ -133,7 +144,7 @@
     document.title = "현장조사 " + D.id + " " + D.name;
     if (boundaryLayer) map.removeLayer(boundaryLayer);
     if (D.boundary && D.boundary.length) {
-      boundaryLayer = L.polygon(D.boundary, { color: "#ff0000", weight: 3, fillColor: "#ff0000", fillOpacity: 0.06, interactive: false }).addTo(map);
+      boundaryLayer = L.polygon(D.boundary, { color: "#ff0000", weight: 3 * UI, fillColor: "#ff0000", fillOpacity: 0.06, interactive: false }).addTo(map);
       bounds = boundaryLayer.getBounds();
     }
     Object.keys(D.categories).forEach(function (k) { if (hidden[k] == null) hidden[k] = !!D.categories[k].off; });
@@ -150,10 +161,10 @@
     var shapes = L.layerGroup(), labels = L.layerGroup();
     o.feats.forEach(function (f) {
       if (f.t === "p") {
-        var pg = L.polygon(f.c, { renderer: cv, color: f.stroke, weight: f.w || 1, fillColor: f.fill, fillOpacity: o.opacity || 0.5, interactive: !!f.name });
+        var pg = L.polygon(f.c, { renderer: cv, color: f.stroke, weight: (f.w || 1) * UI, fillColor: f.fill, fillOpacity: o.opacity || 0.5, interactive: !!f.name });
         if (f.name) pg.on("click", function (e) { if (!pickFor && !addMode) openArea(o, f, e.latlng); });
         shapes.addLayer(pg);
-      } else if (f.t === "l") shapes.addLayer(L.polyline(f.c, { renderer: cv, color: f.stroke, weight: f.w || 1, interactive: false }));
+      } else if (f.t === "l") shapes.addLayer(L.polyline(f.c, { renderer: cv, color: f.stroke, weight: (f.w || 1) * UI, interactive: false }));
       else labels.addLayer(L.marker(f.c, { interactive: false, keyboard: false, icon: L.divIcon({ className: "", iconSize: [0, 0], html: '<span class="olbl" style="color:' + f.stroke + '">' + esc(f.name) + "</span>" }) }));
     });
     return { shapes: shapes, labels: labels, minZ: o.group === "특이사항" ? 14 : 17 };
@@ -333,7 +344,7 @@
       var ll = [me.lat, me.lng];
       if (!meMarker) {
         meCircle = L.circle(ll, { radius: me.acc, color: "#1a73e8", weight: 1, fillOpacity: 0.12, interactive: false }).addTo(map);
-        meMarker = L.marker(ll, { icon: L.divIcon({ className: "", html: '<div class="medot"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }), zIndexOffset: 1000, interactive: false }).addTo(map);
+        meMarker = L.marker(ll, { icon: L.divIcon({ className: "", html: '<div class="medot"></div>', iconSize: [22 * UI, 22 * UI], iconAnchor: [11 * UI, 11 * UI] }), zIndexOffset: 1000, interactive: false }).addTo(map);
       } else { meMarker.setLatLng(ll); meCircle.setLatLng(ll); meCircle.setRadius(me.acc); }
       var txt = "내 위치 오차 ±" + Math.round(me.acc) + "m";
       if (D && D.center) txt += " · 사업지 중심까지 " + fmtDist(dist(me, { lat: D.center[0], lng: D.center[1] }));
@@ -421,7 +432,7 @@
       sheet.innerHTML = h + "</div>"; sheet.classList.add("on"); $(".bd", sheet).scrollTop = top;
       if (pan && s.lat != null) {
         var sz = map.getSize(), pt = map.latLngToContainerPoint([s.lat, s.lng]);
-        map.panBy([pt.x - sz.x / 2, pt.y - Math.max(60, (sz.y - sheet.offsetHeight) / 2)]);
+        map.panBy([pt.x - sz.x / 2, pt.y - Math.max(60, (sz.y - sheet.offsetHeight * UI) / 2)]);
       }
       sheet.onclick = function (e) {
         var ph = e.target.closest(".ph"); if (ph) return view(imgs, +ph.dataset.i, id);
@@ -550,7 +561,7 @@
     openId = null;
     sheet.innerHTML = '<div class="hd"><h2>자료</h2><button class="x" data-a="close">×</button></div><div class="bd">' +
       '<div class="btns"><button class="btn" data-a="imp">자료 파일 불러오기</button><button class="btn" data-a="exp">현장 기록 내보내기</button>' + (D && D.qfield ? '<button class="btn" data-a="qf">QField 파일 받기(.zip)</button>' : "") + '</div>' +
-      '<p class="empty">현장에서 지정한 위치, 추가한 지점, 찍은 사진, 이동 경로(점선)와 지점 방문 시각은 이 휴대폰 안에만 저장됩니다. 「현장 기록 내보내기」는 이 기록(사진 제외)을 파일로 저장합니다. 이동 경로 " + edits.track.length + "점, 방문 " + Object.keys(edits.visits).length + "곳.' +
+      '<p class="empty">현장에서 지정한 위치, 추가한 지점, 찍은 사진, 이동 경로(점선)와 지점 방문 시각은 이 휴대폰 안에만 저장됩니다. 「현장 기록 내보내기」는 이 기록(사진 제외)을 파일로 저장합니다. 이동 경로 ' + edits.track.length + '점, 방문 ' + Object.keys(edits.visits).length + '곳.' +
       (D && D.source ? "<br><br>자료 출처: " + esc(D.source) : "") + "</p></div>";
     sheet.classList.add("on");
     sheet.onclick = function (e) {
