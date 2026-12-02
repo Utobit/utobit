@@ -187,3 +187,7 @@ button:active{transform:scale(.95);filter:brightness(.92)}
 .dl b{flex-basis:100%;font-size:.9rem}
 .dl a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .dl small{flex-basis:100%;color:var(--muted);font-size:.74rem;line-height:1.5}
+/* 앱 안 화면 안내 */
+#inapp{position:fixed;left:0;right:0;top:0;z-index:4000;background:#b45309;color:#fff;padding:calc(12px + env(safe-area-inset-top)) 14px 14px;display:flex;flex-direction:column;gap:8px;font-size:.9rem;line-height:1.45;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#inapp b{font-size:1rem}
+#inapp a.btn{align-self:flex-start;text-decoration:none;background:#fff;border-color:#fff;color:#7c2d12}
