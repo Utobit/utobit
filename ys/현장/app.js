@@ -133,7 +133,19 @@
   }
   $("#chips").onclick = function (e) {
     var b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.ref) { view((D.refs || []).map(function (r) { return { src: r.src, cap: r.title }; }), 0); return; }
+    if (b.dataset.ref) {
+      var rl = (D.refs || []).map(function (r) { return { src: r.src, cap: r.title }; });
+      openId = null;
+      sheet.innerHTML = '<div class="hd"><h2>참고도면</h2><button class="x" data-a="close">×</button></div><div class="bd refs">' + rl.map(function (r, i) {
+        return '<div class="rf" data-i="' + i + '"><img loading="lazy" src="' + esc(r.src) + '" alt=""><span>' + esc(r.cap) + "</span></div>";
+      }).join("") + "</div>";
+      sheet.classList.add("on");
+      sheet.onclick = function (ev) {
+        if (ev.target.closest("[data-a=close]")) return closeSheet();
+        var rf = ev.target.closest(".rf"); if (rf) view(rl, +rf.dataset.i);
+      };
+      return;
+    }
     hidden[b.dataset.c] = !hidden[b.dataset.c]; draw();
   };
 
