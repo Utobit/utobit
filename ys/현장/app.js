@@ -105,6 +105,7 @@
   var spotById = function (id) { return allSpots().filter(function (s) { return s.id === id; })[0]; };
   var catOf = function (s) { return D.categories[s.cat] || { label: s.cat, color: "#555" }; };
 
+  var dirFans = [];
   function icon(s) {
     var c = catOf(s), sq = s.cat === "quiet" ? " sq" : "", has = (counts[s.id] ? " has" : "") + (edits.visits[s.id] ? " vis" : "");
     return L.divIcon({ className: "", iconSize: [38 * UI, 38 * UI], iconAnchor: s.cat === "quiet" ? [19 * UI, 19 * UI] : [19 * UI, 38 * UI],
@@ -114,8 +115,14 @@
   function draw() {
     Object.keys(markers).forEach(function (k) { map.removeLayer(markers[k]); });
     markers = {};
+    dirFans.forEach(function (f) { map.removeLayer(f); }); dirFans = [];
     allSpots().forEach(function (s) {
       if (s.lat == null || hidden[s.cat]) return;
+      if (s.dir != null) {   /* 촬영 방향 부채꼴(70m, 좌우 25도) */
+        var fan = [[s.lat, s.lng]], kk = Math.cos(s.lat * Math.PI / 180);
+        for (var a = s.dir - 25; a <= s.dir + 25; a += 5) fan.push([s.lat + 70 * Math.cos(a * Math.PI / 180) / 111320, s.lng + 70 * Math.sin(a * Math.PI / 180) / (111320 * kk)]);
+        dirFans.push(L.polygon(fan, { color: catOf(s).color, weight: 2 * UI, fillColor: catOf(s).color, fillOpacity: 0.35, interactive: false }).addTo(map));
+      }
       var m = L.marker([s.lat, s.lng], { icon: icon(s), draggable: false }).addTo(map);
       m.bindTooltip(s.name, { direction: "top", offset: [0, (s.cat === "quiet" ? -19 : -38) * UI], className: "lbl" });
       m.on("click", function () { openSpot(s.id); });
@@ -437,7 +444,7 @@
         '<button class="add" data-a="photo"><b>＋</b>사진 추가</button></div>';
       h += '<div class="dist">' + distHtml(s) + "</div>";
       if (s.lat == null) h += '<div class="warn">좌표가 없어 아직 지도에 표시되지 않았습니다. 현장에 서서 「내 위치로 지정」을 누르세요.</div>';
-      if (s.approx && !s.moved) h += '<div class="warn">위치도 그림에서 읽은 대략 위치(오차 수십 m). 실제 촬영 지점에서 「내 위치로 지정」을 누르면 바로잡힙니다.</div>';
+      if (s.approx && !s.moved) h += '<div class="warn">위치도 그림에서 읽은 대략 위치(' + (s.cat === "gview" ? "오차 수 m, 방향 부채꼴도 대략" : "오차 수십 m") + '). 실제 촬영 지점에서 「내 위치로 지정」을 누르면 바로잡힙니다.</div>';
       h += '<dl class="kv">' + (s.info || []).map(function (kv) { return "<dt>" + esc(kv[0]) + "</dt><dd>" + esc(kv[1]) + "</dd>"; }).join("") +
         (s.lat != null ? "<dt>경위도</dt><dd>" + s.lat.toFixed(6) + ", " + s.lng.toFixed(6) + "</dd>" : "") + "</dl>";
       h += '<div class="btns"><button class="btn" data-a="here">내 위치로 지정</button><button class="btn" data-a="pick">지도에서 지정</button>' +
