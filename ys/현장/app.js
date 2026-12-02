@@ -50,7 +50,7 @@
     '<div id="sheet" class="sheet"></div>' +
     '<div id="load"><b>이 기기에 사업 자료가 없습니다</b><p>받은 자료 파일(.json)을 불러오면 이 휴대폰에만 저장되고, 다음부터는 바로 열립니다.</p>' +
     '<button class="btn p" id="bImport">자료 파일 불러오기</button></div></div>' +
-    '<div id="viewer"><div class="top"><span id="vcap"></span><button id="vzoom">확대</button><button id="vdel" style="display:none">삭제</button><button id="vclose">닫기</button></div>' +
+    '<div id="viewer"><div class="top"><span id="vcap"></span><button id="vcmp">비교</button><button id="vzoom">확대</button><button id="vdel" style="display:none">삭제</button><button id="vclose">닫기</button></div>' +
     '<div class="img" id="vimg"><img alt=""></div><div class="nav"><button id="vprev">‹ 이전</button><button id="vnext">다음 ›</button></div></div>' +
     '<input type="file" id="fPkg" accept=".json,application/json" hidden>' +
     '<input type="file" id="fPhoto" accept="image/*" multiple hidden>';
@@ -229,7 +229,7 @@
       if (D && D.center) txt += " · 사업지 중심까지 " + fmtDist(dist(me, { lat: D.center[0], lng: D.center[1] }));
       gps(txt, false);
       if (following) map.setView(ll, Math.max(map.getZoom(), 17));
-      if (firstFix) { firstFix = false; if (bounds && D) map.fitBounds(bounds.extend(ll).pad(0.2)); }
+      firstFix = false;
       logPos();
       var de = openId && $(".dist", sheet), os = de && spotById(openId);
       if (os) de.innerHTML = distHtml(os);
@@ -374,10 +374,22 @@
   };
 
   var V = { list: [], i: 0, spot: null };
-  function view(list, i, spot) { V = { list: list, i: i, spot: spot }; $("#viewer").classList.add("on"); show(); }
+  /* 비교 보기: 위 = 보고서 사진(눌러서 바꿈), 아래 = 지금 고른 사진(이전·다음으로 바꿈) */
+  function view(list, i, spot) {
+    var mine = list[i] && list[i].key, rep = list.some(function (x) { return !x.key; });
+    V = { list: list, i: i, spot: spot, a: 0, cmp: !!(spot && mine && rep) };
+    $("#viewer").classList.add("on"); show();
+  }
   function show() {
     var im = V.list[V.i]; if (!im) return $("#viewer").classList.remove("on");
-    $("#vimg img").src = im.src; $("#vimg").classList.remove("z"); $("#vzoom").textContent = "확대";
+    var box = $("#vimg"), many = V.list.length > 1, cmp = V.cmp && many;
+    if (cmp) {
+      if (V.a === V.i) V.a = (V.i + 1) % V.list.length;
+      var top = V.list[V.a], pane = function (x, who, tip) { return '<div class="pn" data-p="' + who + '"><img src="' + esc(x.src) + '" alt=""><small>' + esc((x.cap || "사진") + tip) + "</small></div>"; };
+      box.className = "img c"; box.innerHTML = pane(top, "a", many && V.list.length > 2 ? " · 눌러서 바꾸기" : "") + pane(im, "b", "");
+    } else { box.className = "img"; box.innerHTML = '<img alt="">'; $("img", box).src = im.src; }
+    $("#vzoom").textContent = "확대"; $("#vzoom").style.display = cmp ? "none" : "";
+    $("#vcmp").style.display = many ? "" : "none"; $("#vcmp").classList.toggle("on", cmp);
     $("#vcap").textContent = (V.i + 1) + " / " + V.list.length + (im.cap ? "  " + im.cap : "");
     $("#vdel").style.display = im.key ? "" : "none";
   }
@@ -391,6 +403,12 @@
   });
   $("#vprev").onclick = function () { V.i = (V.i - 1 + V.list.length) % V.list.length; show(); };
   $("#vnext").onclick = function () { V.i = (V.i + 1) % V.list.length; show(); };
+  $("#vcmp").onclick = function () { V.cmp = !V.cmp; show(); };
+  $("#vimg").addEventListener("click", function (e) {
+    var p = e.target.closest(".pn"); if (!p || p.dataset.p !== "a") return;
+    do { V.a = (V.a + 1) % V.list.length; } while (V.a === V.i && V.list.length > 1);
+    show();
+  });
   $("#vzoom").onclick = function () { var z = $("#vimg").classList.toggle("z"); this.textContent = z ? "맞춤" : "확대"; };
   $("#vdel").onclick = function () {
     var im = V.list[V.i]; if (!im || !im.key || !confirm("이 사진을 삭제할까요?")) return;
