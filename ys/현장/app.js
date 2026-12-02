@@ -119,7 +119,7 @@
 
   function start(data) {
     D = data;
-    $("#load").classList.remove("on");
+    $("#load").className = "";
     $("#pname").textContent = D.name; $("#pnote").textContent = (D.note || "") + " · " + D.id;
     document.title = "현장조사 " + D.id + " " + D.name;
     if (boundaryLayer) map.removeLayer(boundaryLayer);
@@ -180,21 +180,54 @@
       if (meta.pw) return unlock(buf, meta.pw).then(function (p) { return save(p, meta.pw); }).catch(function () { if (!have) { meta.pw = ""; ask(buf); } });
       if (!have || !meta.tag) ask(buf);
     }).catch(function () { if (!have) L.classList.add("on"); });
+    /* 잠금 화면: 숫자판(앱처럼). 문자 암호는 아래 「문자 암호 입력」으로 */
     function ask(buf) {
-      L.innerHTML = '<b>암호를 입력하세요</b><p>한 번 입력하면 이 휴대폰에 저장되어 다음부터는 바로 열립니다.</p>' +
-        '<input id="pw" type="password" autocomplete="off" style="font-size:1.1rem;padding:10px 12px;border:1px solid #9aa7ba;border-radius:9px;width:220px;text-align:center">' +
-        '<button class="btn p" id="bPw">열기</button><p id="pwMsg" style="color:#b42318"></p>';
-      L.classList.add("on");
-      var go = function () {
-        var pw = $("#pw").value; if (!pw) return;
-        $("#pwMsg").textContent = "확인 중…";
-        unlock(buf, pw).then(function (p) { return save(p, pw); })
-          .catch(function (e) { $("#pwMsg").textContent = (e && e.message) || "열지 못했습니다"; });
+      var pin = "", busy = false, keys = "123456789".split("");
+      L.className = "on lock";
+      L.innerHTML = '<div class="lk"><div class="ic"><i></i></div><h1>현장조사</h1><p class="sub">사업 ' + esc(PID) + '</p>' +
+        '<p id="pwMsg">암호를 입력하세요</p><div id="dots"></div>' +
+        '<input id="pwTxt" type="password" autocomplete="off" autocapitalize="off" placeholder="암호" hidden>' +
+        '<div class="pad">' + keys.map(function (k) { return '<button data-k="' + k + '">' + k + "</button>"; }).join("") +
+        '<button data-k="del" class="fn">지움</button><button data-k="0">0</button><button data-k="ok" class="fn ok">확인</button></div>' +
+        '<button class="alt" id="pwAlt">문자 암호 입력</button></div>';
+      var msg = $("#pwMsg"), dots = $("#dots"), txt = $("#pwTxt");
+      var paint = function () {
+        var n = Math.max(4, pin.length), h = "";
+        for (var d = 0; d < n; d++) h += "<i" + (d < pin.length ? ' class="f"' : "") + "></i>";
+        dots.innerHTML = h;
       };
-      $("#bPw").onclick = go;
-      $("#pw").onkeydown = function (e) { if (e.key === "Enter") go(); };
+      var go = function (pw) {
+        if (!pw || busy) return;
+        busy = true; msg.textContent = "확인 중…"; msg.className = "";
+        unlock(buf, pw).then(function (p) { return save(p, pw); }).catch(function (e) {
+          busy = false; pin = ""; txt.value = ""; paint();
+          msg.textContent = (e && e.message) || "열지 못했습니다"; msg.className = "bad";
+          $(".lk", L).classList.remove("shake"); void L.offsetWidth; $(".lk", L).classList.add("shake");
+          if (navigator.vibrate) navigator.vibrate(180);
+        });
+      };
+      var key = function (k) {
+        if (busy) return;
+        if (k === "del") pin = pin.slice(0, -1);
+        else if (k === "ok") return go(txt.hidden ? pin : txt.value);
+        else if (pin.length < 12) pin += k;
+        if (msg.className === "bad") { msg.textContent = "암호를 입력하세요"; msg.className = ""; }
+        paint();
+      };
+      $(".pad", L).onclick = function (e) { var b = e.target.closest("button"); if (b) key(b.dataset.k); };
+      $("#pwAlt").onclick = function () {
+        txt.hidden = !txt.hidden; dots.style.display = txt.hidden ? "" : "none";
+        L.classList.toggle("txt", !txt.hidden); this.textContent = txt.hidden ? "문자 암호 입력" : "숫자판으로";
+        if (!txt.hidden) txt.focus();
+      };
+      txt.onkeydown = function (e) { if (e.key === "Enter") go(txt.value); };
+      document.addEventListener("keydown", function (e) {
+        if (!L.classList.contains("on") || !txt.hidden) return;
+        if (/^[0-9]$/.test(e.key)) key(e.key); else if (e.key === "Backspace") key("del"); else if (e.key === "Enter") key("ok");
+      });
+      paint();
       var m = /[#&]pw=([^&]+)/.exec(location.hash);
-      if (m) { $("#pw").value = decodeURIComponent(m[1]); history.replaceState(null, "", location.pathname); go(); }
+      if (m) { history.replaceState(null, "", location.pathname); go(decodeURIComponent(m[1])); }
     }
   }
   $("#load").addEventListener("click", function (e) { if (e.target.id === "bImport") $("#fPkg").click(); });
