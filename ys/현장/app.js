@@ -69,8 +69,8 @@
   L.control.scale({ imperial: false, position: "topright" }).addTo(map);
   var baseStreet = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 20, maxNativeZoom: 19, attribution: "© OpenStreetMap" });
   var baseAir = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 20, maxNativeZoom: 18, attribution: "© Esri" });
-  baseStreet.addTo(map);
-  var air = false;
+  baseAir.addTo(map);
+  var air = true; $("#fBase").classList.add("on");
   $("#fBase").onclick = function () {
     air = !air;
     map.removeLayer(air ? baseStreet : baseAir); (air ? baseAir : baseStreet).addTo(map);
@@ -136,13 +136,14 @@
       boundaryLayer = L.polygon(D.boundary, { color: "#ff0000", weight: 3, fillColor: "#ff0000", fillOpacity: 0.06, interactive: false }).addTo(map);
       bounds = boundaryLayer.getBounds();
     }
+    Object.keys(D.categories).forEach(function (k) { if (hidden[k] == null) hidden[k] = !!D.categories[k].off; });
     ovReset(); ovApply();
     toSite();
     photoCounts().then(function (m) { counts = m; draw(); });
     draw();
   }
   /* ---------- 도면 층(기초도면·특이사항): 켜고 끄기 ---------- */
-  var OVK = "field:" + PID + ":ov", ovOn = {}, ovLayers = {}, cv = L.canvas({ padding: 0.3 });
+  var OVK = "field:" + PID + ":ov2", ovOn = {}, ovLayers = {}, cv = L.canvas({ padding: 0.3 });
   try { ovOn = JSON.parse(localStorage.getItem(OVK)) || {}; } catch (e) { }
   var ovIsOn = function (o) { return ovOn[o.id] == null ? !!o.on : !!ovOn[o.id]; };
   function ovBuild(o) {
