@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="이레 업무판">
+<link rel="manifest" href="/ereai/manifest.json">
+<link rel="icon" href="/ereai/icon-192.png">
+<link rel="apple-touch-icon" href="/ereai/icon-192.png">
+<title>이레이앤씨 업무판</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg:#f5f7fa; --paper:#ffffff; --soft:#f0f4f8; --ink:#14263a; --muted:#6a7c8e;
+  --line:#e4eaf0; --blue:#0a6fb0; --blue-strong:#075c94; --blue-soft:#e8f3fb;
+  --danger:#d23b45; --danger-soft:#fdecee; --sat:#2f6fd0; --shadow:0 1px 2px #0f2a4008, 0 8px 24px #0f2a400d;
+  --bottom:env(safe-area-inset-bottom, 0px);
+}* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif; overflow-wrap:anywhere; -webkit-font-smoothing:antialiased; }
+button,input,textarea,select { font:inherit; }
+button,summary { cursor:pointer; }
+button { min-height:44px; color:inherit; }
+button:disabled { opacity:.65; cursor:wait; }
+:focus-visible { outline:3px solid var(--blue); outline-offset:3px; }
+h1,h2,h3,p { margin:0; }
+h1 { font-size:clamp(18px,4.8vw,23px); letter-spacing:-.045em; }
+h2 { font-size:24px; letter-spacing:-.045em; }
+h3 { font-size:18px; letter-spacing:-.025em; }
+small,.muted { color:var(--muted); font-size:14px; }
+svg { width:24px; height:24px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.appbar { position:sticky; top:0; z-index:3; background:var(--paper); border-bottom:1px solid var(--line); padding-top:env(safe-area-inset-top); }
+.appbar-inner,.nav-inner { max-width:680px; margin:auto; display:flex; align-items:center; }
+.appbar-inner { gap:12px; min-height:66px; padding:8px max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left)); }
+.mark { display:block; width:42px; height:42px; border-radius:13px; background:white; border:1px solid var(--line); flex:none; }
+.device { margin-left:auto; max-width:32%; padding:4px 9px; background:var(--soft); border-radius:12px; text-align:center; }
+main { width:min(100%,680px); margin:auto; padding:22px max(16px,env(safe-area-inset-right)) calc(24px + var(--bottom)) max(16px,env(safe-area-inset-left)); }
+body.with-nav main { padding-bottom:calc(88px + var(--bottom)); }
+nav { position:fixed; z-index:4; bottom:0; inset-inline:0; background:var(--paper); border-top:1px solid var(--line); padding:5px max(8px,env(safe-area-inset-right)) calc(5px + var(--bottom)) max(8px,env(safe-area-inset-left)); }
+nav button { flex:1; display:grid; place-items:center; gap:2px; min-height:58px; background:none; border:0; color:var(--muted); font-size:13px; }
+.nav-icon { display:grid; place-items:center; width:54px; height:29px; border-radius:20px; }
+nav button.on { color:var(--blue-strong); font-weight:750; }
+nav button.on .nav-icon { background:var(--blue-soft); }
+.card { padding:18px; background:var(--paper); border:1px solid var(--line); border-radius:20px; box-shadow:var(--shadow); }
+.stack { display:grid; gap:12px; }
+.section { margin:22px 0 10px; }
+.section:first-child { margin-top:0; }
+.row,.between { display:flex; align-items:center; gap:10px; }
+.between { justify-content:space-between; }
+.row > * { flex:1; min-width:0; }
+.go,.sm { border-radius:12px; padding:9px 14px; font-weight:700; }
+.go { display:block; width:100%; border:1px solid transparent; background:#0067a0; color:#fff; }
+.sm { background:var(--soft); border:1px solid var(--line); color:var(--blue-strong); }
+.field { display:grid; gap:5px; font-size:14px; font-weight:650; }
+input:not([type=checkbox]),textarea,select { width:100%; min-width:0; min-height:44px; padding:9px 11px; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:11px; font-size:16px; }
+textarea { resize:vertical; }
+input[type=checkbox] { width:20px; height:20px; accent-color:var(--blue); }
+summary { min-height:44px; padding-block:10px; font-weight:700; color:var(--blue-strong); }
+.pct { color:var(--blue-strong); font-size:28px; line-height:1.15; font-weight:800; font-variant-numeric:tabular-nums; }
+.bar { height:11px; background:var(--soft); border-radius:999px; overflow:hidden; margin:9px 0 6px; }
+.bar i { display:block; height:100%; border-radius:inherit; background:var(--accent,#0074b1); }
+.dot { display:inline-block; width:9px; height:9px; margin-right:8px; border-radius:50%; background:var(--accent,#0074b1); }
+.team-project { border-top:1px solid var(--line); padding-top:10px; margin-top:10px; }
+.calendar-head { margin-bottom:14px; }
+.calendar-head h2 { text-align:center; }
+.calendar-head .sm { flex:0 0 44px; padding:0; }
+.toggle { display:flex; align-items:center; gap:8px; min-height:44px; }
+.add-card { padding-block:4px 8px; margin-bottom:18px; }
+.add-card form { padding:5px 0 9px; }
+.day { display:flex; align-items:center; flex-wrap:wrap; gap:7px; margin:17px 0 7px; }
+.hol { color:var(--danger); }
+.today { border-radius:11px; background:var(--blue-soft); padding:6px 10px; }
+.it { display:flex; align-items:center; gap:10px; padding:12px; border-inline-start:5px solid var(--accent); border-radius:12px; }
+.it .tx { flex:1; min-width:0; }
+.it .sm { flex:none; }
+.it.team { background:var(--soft); }
+.it.done .task { color:var(--muted); text-decoration:line-through; }
+.pills { display:flex; gap:5px; flex-wrap:wrap; margin:5px 0; }
+.pill { font-size:12px; font-weight:720; background:var(--blue-soft); color:var(--blue-strong); border-radius:30px; padding:2px 8px; }
+.pill.deadline { background:var(--danger-soft); color:var(--danger); }
+.task,.msg { white-space:pre-wrap; }
+.msg { padding:10px 14px; width:fit-content; max-width:88%; margin:8px 0; background:var(--soft); border-radius:5px 17px 17px 17px; }
+.msg.me { margin-left:auto; background:#0067a0; color:#fff; border-radius:17px 5px 17px 17px; }
+.msg time { display:block; font-size:12px; color:#e0f1fc; }
+.composer { position:sticky; bottom:calc(70px + var(--bottom)); z-index:2; margin-top:16px; padding:10px; display:flex; align-items:flex-end; gap:8px; }
+.composer .go { width:auto; flex:none; }
+.drop { min-height:128px; display:grid; place-content:center; justify-items:center; gap:6px; text-align:center; padding:14px; border:2px dashed var(--blue); border-radius:16px; background:var(--blue-soft); color:var(--blue-strong); cursor:pointer; }
+.drop.drag,.drop:focus-within { outline:3px solid var(--blue); outline-offset:2px; }
+.file-input { position:absolute; width:1px !important; min-height:0 !important; height:1px; padding:0 !important; opacity:0; }
+.file-row { padding:10px 0; border-top:1px solid var(--line); }
+.file-row progress { display:block; width:100%; height:13px; accent-color:var(--blue); }
+.install { min-height:100vh; min-height:100svh; display:grid; place-items:center; padding:calc(24px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(24px + var(--bottom)) max(16px,env(safe-area-inset-left)); background:radial-gradient(ellipse at 50% 18%,var(--blue-soft),transparent 64%); }
+.install-card { width:min(100%,390px); text-align:center; padding:28px 22px; gap:17px; }
+.install-card .mark { width:90px; height:90px; border-radius:24px; margin:auto; box-shadow:var(--shadow); }
+.install-card h1 { font-size:34px; }
+.install-card .go { min-height:54px; }
+.install-guide { background:var(--soft); border-radius:13px; padding:12px; }
+.toast { position:fixed; z-index:6; bottom:calc(18px + var(--bottom)); left:50%; transform:translateX(-50%); width:max-content; max-width:calc(100% - 32px); padding:10px 15px; border-radius:13px; box-shadow:var(--shadow); color:var(--paper); background:var(--ink); }
+body.with-nav .toast { bottom:calc(78px + var(--bottom)); }
+.error { color:var(--danger); }
+.loading { display:flex; gap:10px; align-items:center; color:var(--muted); }
+.spinner { flex:none; width:22px; height:22px; border:3px solid var(--line); border-top-color:var(--blue); border-radius:50%; animation:spin .8s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+/* ---- 달력(월간 칸) ---- */
+.cal-card { background:var(--paper); border-radius:24px; box-shadow:var(--shadow); padding:14px 10px 12px; border:1px solid var(--line); }
+.cal-top { display:flex; align-items:center; justify-content:space-between; padding:0 4px 8px; }
+.cal-title { background:none; border:0; font-size:26px; font-weight:800; letter-spacing:-.04em; color:var(--ink); }
+.cal-title small { font-size:15px; font-weight:600; color:var(--muted); margin:0 2px; }
+.nav-btn { width:44px; height:44px; border-radius:14px; border:1px solid var(--line); background:var(--paper); font-size:24px; color:var(--blue-strong); line-height:1; }
+.dow { display:grid; grid-template-columns:repeat(7,1fr); text-align:center; font-size:12.5px; font-weight:700; color:var(--muted); padding:4px 0 6px; }
+.dow .sun { color:var(--danger); } .dow .sat { color:var(--sat); }
+.grid { display:grid; grid-template-columns:repeat(7,1fr); gap:3px; }
+.cell { position:relative; min-height:74px; min-width:0; padding:5px 3px 4px; border:0; border-radius:12px; background:transparent; display:flex; flex-direction:column; align-items:stretch; gap:2px; text-align:left; overflow:hidden; }
+.cell .num { align-self:center; display:grid; place-items:center; width:26px; height:26px; border-radius:50%; font-size:14px; font-weight:700; color:var(--ink); }
+.cell.sun .num { color:var(--danger); } .cell.sat .num { color:var(--sat); }
+.cell.out { opacity:.35; }
+.cell.is-today .num { background:var(--blue); color:#fff; box-shadow:0 3px 10px #0a6fb055; }
+.cell.is-sel { background:var(--blue-soft); box-shadow:inset 0 0 0 1.5px var(--blue); }
+.cell:active { transform:scale(.97); }
+.hname { font-size:9.5px; color:var(--danger); text-align:center; line-height:1.1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ev { display:block; font-style:normal; font-size:10.5px; line-height:1.35; padding:1px 4px; border-radius:5px; white-space:nowrap; overflow:hidden; text-overflow:clip;
+  background:color-mix(in srgb, var(--c) 16%, white); color:color-mix(in srgb, var(--c) 80%, black); border-left:3px solid var(--c); }
+.ev.dn { opacity:.45; text-decoration:line-through; }
+.more { font-style:normal; font-size:10px; color:var(--muted); text-align:center; }
+.team-chip { display:flex; align-items:center; gap:8px; margin:10px 6px 0; font-size:14px; color:var(--muted); }
+.seg { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin:16px 0 6px; padding:4px; background:#e9eef3; border-radius:14px; }
+.seg button { min-height:40px; border:0; border-radius:11px; background:transparent; font-weight:700; color:var(--muted); }
+.seg button.on { background:var(--paper); color:var(--blue-strong); box-shadow:0 1px 4px #0f2a401a; }
+.list-title { margin:14px 2px 6px; font-size:19px; }
+.lday { margin:14px 2px 6px; font-size:14.5px; color:var(--muted); } .lday b { color:var(--ink); }
+.lday.hol b { color:var(--danger); } .lday.sat b { color:var(--sat); } .lday.today b { color:var(--blue-strong); }
+.empty { padding:6px 4px; }
+.fab { position:fixed; right:max(18px,env(safe-area-inset-right)); bottom:calc(84px + var(--bottom)); z-index:5; width:58px; height:58px; border-radius:20px; border:0;
+  background:linear-gradient(135deg,#1683c9,#075c94); color:#fff; font-size:32px; font-weight:300; box-shadow:0 10px 24px #075c9455; }
+.sheet-back { position:fixed; inset:0; z-index:7; background:#0f2a4055; }
+.sheet { position:fixed; left:0; right:0; bottom:0; z-index:8; display:grid; gap:10px; max-width:680px; margin:auto; background:var(--paper);
+  border-radius:24px 24px 0 0; padding:10px 18px calc(18px + var(--bottom)); box-shadow:0 -10px 30px #0f2a4022; }
+.grab { width:44px; height:5px; border-radius:3px; background:var(--line); margin:2px auto 6px; }
+.it { background:var(--paper); }
+.card { border-color:var(--line); }
+.appbar { background:#ffffffee; backdrop-filter:saturate(1.4) blur(10px); }
+nav { background:#ffffffee; backdrop-filter:saturate(1.4) blur(10px); }
+.splash { position:fixed; inset:0; z-index:9; display:grid; place-items:center; text-align:center; padding:24px; cursor:pointer;
+  background:radial-gradient(ellipse at 50% 30%, var(--blue-soft), var(--bg) 70%); -webkit-tap-highlight-color:transparent; }
+.splash .mark { width:112px; height:112px; border-radius:30px; margin:0 auto 18px; box-shadow:var(--shadow); }
+.splash h1 { font-size:34px; } .splash p { margin-top:6px; }
+.tap { margin-top:34px; display:inline-flex; align-items:center; gap:8px; padding:13px 26px; border-radius:999px; background:#0067a0; color:#fff; font-weight:750; animation:pulse 1.8s ease-in-out infinite; }
+@keyframes pulse { 0%,100% { transform:scale(1); box-shadow:0 0 0 0 #0067a055; } 50% { transform:scale(1.04); box-shadow:0 0 0 12px #0067a000; } }
+.cat { padding:0; overflow:hidden; }
+.cat > summary { list-style:none; display:flex; align-items:center; gap:12px; padding:16px 18px; color:var(--ink); }
+.cat > summary::-webkit-details-marker { display:none; }
+.cat-badge { display:grid; place-items:center; width:46px; height:46px; border-radius:14px; background:var(--blue-soft); color:var(--blue-strong); font-weight:800; font-size:15px; flex:none; }
+.cat[open] > summary { border-bottom:1px solid var(--line); }
+.chev { margin-left:auto; color:var(--muted); transition:transform .2s; } .cat[open] > summary .chev, .proj[open] > summary .chev { transform:rotate(90deg); }
+.proj { border-top:1px solid var(--line); } .proj:first-of-type { border-top:0; }
+.proj > summary { list-style:none; display:flex; align-items:center; gap:10px; padding:12px 18px; color:var(--ink); font-weight:650; }
+.proj > summary::-webkit-details-marker { display:none; }
+.subs { padding:0 18px 14px 44px; display:grid; gap:6px; }
+.sub { display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:10px; background:var(--soft); font-size:15px; }
+.person { display:flex; align-items:center; gap:12px; }
+.avatar { display:grid; place-items:center; width:46px; height:46px; border-radius:50%; background:#0067a0; color:#fff; font-weight:800; font-size:18px; flex:none; }
+.more-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.more-grid button { min-height:120px; display:grid; place-items:center; gap:8px; border:1px solid var(--line); border-radius:20px; background:var(--paper); box-shadow:var(--shadow); font-weight:750; color:var(--blue-strong); }
+.more-grid svg { width:34px; height:34px; }
+@media (prefers-reduced-motion:reduce) { .spinner { animation:none; } }
+</style>
+</head>
+<body>
+<section id="install" class="install" hidden>
+  <div class="card stack install-card">
+    <img class="mark" src="/ereai/icon-192.png" alt="이레이앤씨 회사 마크" width="90" height="90">
+    <div><h1>이레 업무판</h1><p class="muted">현장에서도 사업 현황, 일정, 채팅을 한곳에서.</p></div>
+    <button class="go" id="install-button" type="button">바탕화면에 설치</button>
+    <p class="install-guide muted" id="install-guide" aria-live="polite" hidden></p>
+    <p class="muted">설치 후 바탕화면의 이레 아이콘으로 여세요.</p>
+  </div>
+</section>
+<div id="splash" class="splash" hidden role="button" tabindex="0" aria-label="눌러서 시작">
+  <div><img class="mark" src="/ereai/icon-192.png" alt="" width="112" height="112"><h1>이레 업무판</h1><p class="muted">이레이앤씨 환경사업부</p>
+  <div class="tap">터치해서 시작 ›</div></div>
+</div>
+<div id="app" hidden>
+  <header class="appbar"><div class="appbar-inner">
+    <img class="mark" src="/ereai/icon-192.png" alt="" width="42" height="42">
+    <h1>이레이앤씨 업무판</h1><span class="device muted" id="who" hidden></span>
+  </div></header>
+  <main id="main"></main>
+  <nav id="nav" aria-label="업무판 메뉴" hidden><div class="nav-inner">
+    <button data-t="cal"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2"/></svg></span>달력</button>
+    <button data-t="folders"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>사업</button>
+    <button data-t="people"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0M16 4.5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 5"/></svg></span>참여인원</button>
+    <button data-t="more"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></span>더보기</button>
+  </div></nav>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const standalone = window.matchMedia("(display-mode: standalone)");
+const installed = () => standalone.matches || navigator.standalone === true;
+const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+let installEvt = null;
+function installGuide() {
+  const guide = $("#install-guide");
+  guide.textContent = ios ? "Safari의 공유 버튼 → 홈 화면에 추가" : "크롬 오른쪽 위 ⋮ → 앱 설치(또는 홈 화면에 추가)";
+  guide.hidden = false;
+}
+window.addEventListener("beforeinstallprompt", e => {
+  e.preventDefault();
+  installEvt = e;
+  $("#install-guide").hidden = true;
+});
+window.addEventListener("appinstalled", () => {
+  installEvt = null;
+  $("#install-guide").textContent = "설치했습니다. 바탕화면의 이레 아이콘으로 여세요.";
+  $("#install-guide").hidden = false;
+  $("#install-button").hidden = true;
+});
+$("#install-button").onclick = async () => {
+  if (!installEvt) return installGuide();
+  const event = installEvt;
+  installEvt = null;
+  $("#install-button").disabled = true;
+  try {
+    await event.prompt();
+    const { outcome } = await event.userChoice;
+    if (outcome !== "accepted") installGuide();
+  } catch {
+    installGuide();
+  } finally {
+    $("#install-button").disabled = false;
+  }
+};
+// 두 곳에서 같은 화면을 씀: 사무실 PC 업무판 웹(주소 /) 과 utobit.net/ereai(자료는 Netlify 함수, PC가 꺼져도 마지막 자료)
+const BASE = location.pathname.startsWith("/ereai") ? "/ereai" : "";
+const CLOUD = BASE !== "";
+const apiUrl = url => {
+  if (!CLOUD) return url;
+  const [p, q] = url.replace(/^\/api\//, "").split("?");
+  return "/.netlify/functions/ereai?r=" + encodeURIComponent(p) + (q ? "&" + q : "");
+};
+if ("serviceWorker" in navigator) navigator.serviceWorker.register(BASE + "/sw.js", { scope: BASE + "/" }).catch(() => {});
+
+let pcNote = "";
+const api = async (url, opt = {}) => {
+  if (!installed()) throw new Error("바탕화면의 이레 아이콘으로 여세요.");
+  opt.headers = Object.assign({ "X-Eray": "1" }, opt.headers || {});
+  const r = await fetch(apiUrl(url), opt);
+  let j = {};
+  try { j = await r.json(); } catch {}
+  if (!r.ok || j.ok === false) throw new Error(j.error || ("오류 " + r.status));
+  return j;
+};
+const post = (url, body) => api(url, { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(body) });
+const S = { sel:"", mode:"", tab:"cal", projects:[], team:true, month:null, chatPrj:"", view:0 };
+const dateKey = d => [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-");
+const today = () => dateKey(new Date());
+const loading = '<div class="card loading" role="status"><span class="spinner" aria-hidden="true"></span>불러오는 중…</div>';
+const main = $("#main");
+let toastTimer;
+function toast(message) {
+  const el = $("#toast");
+  el.textContent = message;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 4200);
+}
+function navigation(visible) {
+  $("#nav").hidden = !visible;
+  document.body.classList.toggle("with-nav", visible);
+}
+function retry(message, action) {
+  main.innerHTML = '<div class="card stack"><p class="error">' + esc(message) + '</p><button class="go" id="retry">다시 확인</button></div>';
+  $("#retry").onclick = action;
+}
+async function boot() {
+  if (!installed()) return;
+  const view = ++S.view;
+  navigation(false);
+  $("#who").hidden = true;
+  main.innerHTML = loading;
+  let me;
+  try { me = await api("/api/me"); }
+  catch (e) {
+    if (view !== S.view) return;
+    retry(CLOUD ? "업무판 서버에 연결하지 못했습니다. 인터넷 연결을 확인하세요." : "PC 업무판에 연결하지 못했습니다. 회사 와이파이와 PC 업무판 상태를 확인하세요.", boot);
+    toast(e.message);
+    return;
+  }
+  if (view !== S.view) return;
+  // utobit.net에서는 사무실 PC가 꺼져 있으면 '몇 시 기준 자료'인지 이름 옆에 표시
+  if (CLOUD && me.pc && !me.pc.online) {
+    const t = me.pc.at ? new Date(me.pc.at) : null;
+    pcNote = t ? `PC 꺼짐 · ${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")} ${String(t.getHours()).padStart(2,"0")}:${String(t.getMinutes()).padStart(2,"0")} 기준` : "PC 꺼짐";
+  } else pcNote = "";
+  $("#who").textContent = [me.name, pcNote].filter(Boolean).join(" · ");
+  $("#who").hidden = !(me.name || pcNote);
+  if (pcNote && me.status === "active") toast("사무실 PC가 꺼져 있어 마지막으로 올린 자료를 보여 줍니다. 넣은 일정·채팅·파일은 PC가 켜지면 들어갑니다.");
+  if (me.status === "none") return showRequest();
+  if (me.status === "pending") {
+    main.innerHTML = '<div class="card stack"><h2>허가 기다리는 중</h2><p>PC 업무판의 트레이 메뉴에서 <b>폰으로 보기(웹)</b>를 열고 <b>' + esc(me.name) + '</b> 기기를 허가하세요.</p><button class="go" id="check">다시 확인</button></div>';
+    $("#check").onclick = boot;
+    return;
+  }
+  if (me.status !== "active") {
+    main.innerHTML = '<div class="card"><h2 class="error">이 기기는 차단되었습니다.</h2></div>';
+    return;
+  }
+  navigation(true);
+  show(S.tab);
+}
+function showRequest() {
+  const guess = ios ? "내 아이폰" : /android/i.test(navigator.userAgent) ? "내 폰" : "내 기기";
+  main.innerHTML = `<form class="card stack" id="request"><h2>이 기기로 접근 요청</h2><p class="muted">PC에서 허가한 기기만 업무판을 볼 수 있습니다.</p>
+    <label class="field">기기 이름<input id="dn" value="${esc(guess)}" maxlength="30"></label><button class="go">접근 요청</button></form>`;
+  $("#request").onsubmit = e => {
+    e.preventDefault();
+    submit($("#request button"), () => post("/api/request", { name:$("#dn").value }), boot);
+  };
+}
+async function submit(button, operation, success) {
+  button.disabled = true;
+  const view = S.view;
+  try {
+    await operation();
+    if (view === S.view) success();
+  } catch (e) {
+    toast(e.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => show(b.dataset.t));
+async function show(tab, scroll = true) {
+  if (!installed()) return;
+  S.tab = tab;
+  const view = ++S.view;
+  const navTab = (tab === "chat" || tab === "up" || tab === "status") ? "more" : tab;
+  document.querySelectorAll("nav button").forEach(b => {
+    const active = b.dataset.t === navTab;
+    b.classList.toggle("on", active);
+    if (active) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  });
+  main.setAttribute("aria-busy", "true");
+  main.innerHTML = loading;
+  if (scroll) window.scrollTo(0,0);
+  try {
+    await ({ status:vStatus, cal:vCal, chat:vChat, up:vUp, folders:vFolders, people:vPeople, more:vMore })[tab](view);
+  } catch (e) {
+    if (view !== S.view) return;
+    retry("화면을 불러오지 못했습니다.", () => show(tab));
+    toast(e.message);
+  } finally {
+    if (view === S.view) main.removeAttribute("aria-busy");
+  }
+}
+let projectsRequest;
+async function loadProjects() {
+  if (S.projects.length) return;
+  if (!projectsRequest) {
+    projectsRequest = api("/api/status").then(j => { S.projects = j.projects || []; }).finally(() => { projectsRequest = null; });
+  }
+  try { await projectsRequest; } catch (e) { if (installed()) toast(e.message); }
+}
+const palette = ["#0075b4","#556bc3","#087e72","#9162a1","#3778a0","#6f792b"];
+function color(name) {
+  let hash = 0;
+  for (const c of String(name ?? "")) hash = (Math.imul(31, hash) + c.codePointAt(0)) >>> 0;
+  return palette[hash % palette.length];
+}
+const percent = value => Math.min(100, Math.max(0, Number(value) || 0));
+function progress(p, mine) {
+  const width = percent(p.total);
+  return `<div style="--accent:${color(p.name)}"><div class="between"><b><span class="dot"></span>${esc(p.name)}</b><strong class="pct">${esc(p.total)}%</strong></div>
+    <div class="bar" role="progressbar" aria-label="전체 진행도" aria-valuenow="${width}"><i style="width:${width}%"></i></div>
+    <p class="muted">전체 ${esc(p.total)}%${mine ? " · 이번 요청 " + esc(p.current) + "%" : ""}${p.now ? " · " + esc(p.now) : ""}</p></div>`;
+}
+function projCard(p) {
+  const steps = (p.steps || []).map(s => `<li>${s.state === "x" ? "✓ " : s.state === ">" ? "▶ " : "· "}${esc(s.text)}</li>`).join("");
+  return `<article class="card">${progress(p,true)}<details><summary>단계 보기</summary>${steps ? "<ul>" + steps + "</ul>" : '<p class="muted">등록된 단계가 없습니다.</p>'}</details></article>`;
+}
+async function vStatus(view) {
+  const j = await api("/api/status");
+  if (view !== S.view) return;
+  S.projects = j.projects || [];
+  main.innerHTML = `<div class="between section"><h2>내 사업</h2><button class="sm" id="refresh">새로고침</button></div>
+    <div class="stack">${(j.me.projects || []).map(projCard).join("") || '<p class="card muted">등록된 사업이 없습니다.</p>'}</div>
+    <h2 class="section">팀 현황</h2><div class="stack">${(j.team || []).map(p => `<article class="card">
+      <div class="between"><h3>${esc(p.who)}</h3><small>${esc((p.updated || "").replace("T"," "))}</small></div>
+      ${(p.projects || []).map(x => '<div class="team-project">' + progress(x,false) + '</div>').join("")}</article>`).join("") || '<p class="card muted">팀 현황이 없습니다.</p>'}</div>`;
+  $("#refresh").onclick = () => show("status");
+}
+const shortDate = value => esc(value.slice(5).replace("-","/"));
+function dayDiff(date, base) {
+  return Math.round((Date.parse(date + "T00:00:00Z") - Date.parse(base + "T00:00:00Z")) / 86400000);
+}
+function scheduleRow(i, t0) {
+  const days = dayDiff(i.end || i.date, t0);
+  const due = days === 0 ? "D-day" : days > 0 ? "D-" + days : "D+" + Math.abs(days);
+  return `<article class="card it ${i.done ? "done" : ""} ${i.mine ? "" : "team"}" style="--accent:${color(i.project)}">
+    <div class="tx"><b>${esc(i.project)}</b>${i.end ? ' <small>~' + shortDate(i.end) + '</small>' : ""}
+      <div class="pills">${i.mine ? "" : '<span class="pill">팀 일정</span>'}${i.kind ? '<span class="pill">' + esc(i.kind) + '</span>' : ""}
+      ${i.done ? '<span class="pill">완료</span>' : Number.isFinite(days) ? '<span class="pill ' + (days <= 0 ? "deadline" : "") + '">' + due + '</span>' : ""}</div>
+      <p class="task">${esc(i.text)}</p></div>
+    ${i.mine && i.id ? `<button class="sm" data-id="${esc(i.id)}">${i.done ? "되돌림" : "완료"}</button>` : ""}</article>`;
+}
+const projectOptions = (selected, fallback) => [...S.projects, ...(fallback ? [fallback] : [])].map(p =>
+  `<option value="${esc(p)}"${p === selected ? " selected" : ""}>${esc(p)}</option>`).join("");
+async function vCal(view) {
+  const j = await api("/api/schedules");
+  if (view !== S.view) return;
+  await loadProjects();
+  if (view !== S.view) return;
+  const now = new Date(), t0 = today();
+  if (!S.month) S.month = new Date(now.getFullYear(), now.getMonth(), 1);
+  if (!S.sel) S.sel = t0;
+  if (!S.mode) S.mode = "week";
+  const y = S.month.getFullYear(), m = S.month.getMonth();
+  const hol = j.holidays || {};
+  const all = (j.items || []).filter(i => S.team || i.mine);
+  const on = d => all.filter(i => i.date === d || (i.end && i.date <= d && i.end >= d));
+  // 월간 칸: 첫 주 일요일부터 6주(필요한 만큼)
+  const first = new Date(y, m, 1), start = new Date(y, m, 1 - first.getDay());
+  const weeks = Math.ceil((first.getDay() + new Date(y, m + 1, 0).getDate()) / 7);
+  let grid = "";
+  for (let w = 0; w < weeks; w++) {
+    for (let c = 0; c < 7; c++) {
+      const d = new Date(start); d.setDate(start.getDate() + w * 7 + c);
+      const k = dateKey(d), inMon = d.getMonth() === m, list = on(k);
+      const cls = ["cell", inMon ? "" : "out", k === t0 ? "is-today" : "", k === S.sel ? "is-sel" : "", (c === 0 || hol[k]) ? "sun" : c === 6 ? "sat" : ""].join(" ");
+      const dots = list.slice(0, 3).map(i => `<i class="ev ${i.done ? "dn" : ""}" style="--c:${color(i.project)}">${esc((i.text || "").slice(0, 6))}</i>`).join("");
+      grid += `<button class="${cls}" data-d="${k}" aria-label="${k} 일정 ${list.length}건"><span class="num">${d.getDate()}</span>${hol[k] && inMon ? `<span class="hname">${esc(hol[k])}</span>` : ""}${dots}${list.length > 3 ? `<i class="more">+${list.length - 3}</i>` : ""}</button>`;
+    }
+  }
+  // 아래 목록: 날짜 / 주간 / 이번 달
+  const sd = new Date(S.sel + "T00:00:00");
+  const ws = new Date(sd); ws.setDate(sd.getDate() - sd.getDay());
+  const we = new Date(ws); we.setDate(ws.getDate() + 6);
+  const md = d => `${d.getMonth() + 1}/${d.getDate()}`;
+  let title, days = [];
+  if (S.mode === "day") { title = `${sd.getMonth() + 1}월 ${sd.getDate()}일 (${"일월화수목금토"[sd.getDay()]})`; days = [S.sel]; }
+  else if (S.mode === "week") { title = `주간 ${md(ws)} ~ ${md(we)}`; for (let i = 0; i < 7; i++) { const d = new Date(ws); d.setDate(ws.getDate() + i); days.push(dateKey(d)); } }
+  else { title = `${y}년 ${m + 1}월 전체`; const n = new Date(y, m + 1, 0).getDate(); for (let i = 1; i <= n; i++) days.push(dateKey(new Date(y, m, i))); }
+  const seen = new Set();
+  const groups = days.map(k => {
+    const list = on(k).filter(i => { const id = (i.id || "") + i.project + i.text + i.date; if (S.mode !== "day" && seen.has(id)) return false; seen.add(id); return true; });
+    if (!list.length && S.mode !== "day") return "";
+    const d = new Date(k + "T00:00:00"), wd = d.getDay();
+    return (S.mode === "day" ? "" : `<div class="lday ${k === t0 ? "today" : ""} ${(wd === 0 || hol[k]) ? "hol" : wd === 6 ? "sat" : ""}"><b>${d.getMonth() + 1}/${d.getDate()} (${"일월화수목금토"[wd]})</b>${hol[k] ? " · " + esc(hol[k]) : ""}${k === t0 ? ' <span class="pill">오늘</span>' : ""}</div>`) +
+      (list.length ? `<div class="stack">${list.map(i => scheduleRow(i, t0)).join("")}</div>` : '<p class="muted empty">일정 없음 · 아래 + 로 넣기</p>');
+  }).join("");
+  main.innerHTML = `
+    <section class="cal-card">
+      <div class="cal-top"><button class="nav-btn" id="pv" aria-label="이전 달">‹</button>
+        <button class="cal-title" id="tt">${y}<small>년</small> ${m + 1}<small>월</small></button>
+        <button class="nav-btn" id="nx" aria-label="다음 달">›</button></div>
+      <div class="dow">${"일월화수목금토".split("").map((w, i) => `<span class="${i === 0 ? "sun" : i === 6 ? "sat" : ""}">${w}</span>`).join("")}</div>
+      <div class="grid">${grid}</div>
+      <label class="team-chip"><input type="checkbox" id="tm" ${S.team ? "checked" : ""}> 팀 일정 함께 보기</label>
+    </section>
+    <div class="seg" role="tablist">
+      <button data-mode="day" class="${S.mode === "day" ? "on" : ""}">날짜</button>
+      <button data-mode="week" class="${S.mode === "week" ? "on" : ""}">주간</button>
+      <button data-mode="month" class="${S.mode === "month" ? "on" : ""}">이번 달</button></div>
+    <h3 class="list-title">${title}</h3>
+    ${groups || '<p class="card muted">일정이 없습니다.</p>'}
+    <button class="fab" id="fab" aria-label="일정 넣기">+</button>
+    <div class="sheet-back" id="sb" hidden></div>
+    <form class="sheet" id="add" hidden>
+      <div class="grab"></div><h3>일정 넣기</h3>
+      <div class="row"><label class="field">날짜<input type="date" id="ad" value="${S.sel}"></label>
+      <label class="field">끝날짜 (선택)<input type="date" id="ae"></label></div>
+      <label class="field">사업<select id="ap">${projectOptions(null, "개인")}</select></label>
+      <label class="field">내용<input id="at" placeholder="예) 원주시 협의 회의"></label>
+      <label class="field">구분 (선택)<input id="ak" placeholder="확정, 예정, 회의 등"></label>
+      <button class="go">넣기</button></form>`;
+  $("#pv").onclick = () => { S.month = new Date(y, m - 1, 1); show("cal", false); };
+  $("#nx").onclick = () => { S.month = new Date(y, m + 1, 1); show("cal", false); };
+  $("#tt").onclick = () => { S.month = new Date(now.getFullYear(), now.getMonth(), 1); S.sel = t0; show("cal", false); };
+  $("#tm").onchange = e => { S.team = e.target.checked; show("cal", false); };
+  main.querySelectorAll(".cell").forEach(b => b.onclick = () => {
+    const k = b.dataset.d;
+    if (S.sel === k && S.mode === "day") { S.mode = "week"; } else { S.sel = k; S.mode = "day"; }
+    const d = new Date(k + "T00:00:00"); if (d.getMonth() !== m) S.month = new Date(d.getFullYear(), d.getMonth(), 1);
+    show("cal", false);
+  });
+  main.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => { S.mode = b.dataset.mode; show("cal", false); });
+  main.querySelectorAll("[data-id]").forEach(b => b.onclick = () =>
+    submit(b, () => post("/api/schedule/done", { id: b.dataset.id }), () => show("cal", false)));
+  const sheet = $("#add"), back = $("#sb");
+  const open = v => { sheet.hidden = back.hidden = !v; if (v) setTimeout(() => $("#at").focus(), 50); };
+  $("#fab").onclick = () => open(true); back.onclick = () => open(false);
+  sheet.onsubmit = e => {
+    e.preventDefault();
+    submit($("#add button"), () => post("/api/schedule", {
+      date: $("#ad").value, end: $("#ae").value, project: $("#ap").value, text: $("#at").value, kind: $("#ak").value
+    }), () => { toast("일정을 넣었습니다."); S.sel = $("#ad").value; S.mode = "day"; show("cal", false); });
+  };
+}
+async function vChat(view) {
+  await loadProjects();
+  if (view !== S.view) return;
+  if (!S.chatPrj && S.projects.length) S.chatPrj = S.projects[0];
+  const project = S.chatPrj;
+  const j = await api("/api/chat?project=" + encodeURIComponent(project));
+  if (view !== S.view) return;
+  const sent = (j.sent || []).slice().reverse().map(x => `<div class="msg me"><time>${esc(x.time)}</time>${esc(x.text)}</div>`).join("");
+  const replies = (j.replies || []).slice().reverse().map(x => `<div class="msg">${esc(x.text)}</div>`).join("");
+  main.innerHTML = `<div class="card stack"><label class="field">사업<select id="cp">${projectOptions(project)}</select></label>
+    <p class="muted">선택한 사업의 PC 채팅으로 보냅니다. Claude의 답은 받은 답에 표시됩니다.</p></div>
+    <h2 class="section">보낸 말</h2>${sent || '<p class="muted">보낸 말이 없습니다.</p>'}
+    <h2 class="section">받은 답</h2>${replies || '<p class="muted">받은 답이 없습니다.</p>'}
+    <form class="card composer" id="chat-form"><textarea id="ct" rows="2" aria-label="보낼 말" placeholder="보낼 말"></textarea><button class="go">보내기</button></form>`;
+  $("#cp").onchange = e => { S.chatPrj = e.target.value; show("chat"); };
+  $("#chat-form").onsubmit = e => {
+    e.preventDefault();
+    const text = $("#ct").value.trim();
+    if (text) submit($("#chat-form button"), () => post("/api/chat", { project, text }),
+      () => { toast("보냈습니다."); show("chat",false); });
+  };
+}
+async function vUp(view) {
+  await loadProjects();
+  if (view !== S.view) return;
+  main.innerHTML = `<form class="card stack" id="upload"><h2>파일 올리기</h2>
+    <p class="muted">사진과 문서를 PC의 업무일지 → 폰에서 받은 파일 → 날짜 → 사업에 저장하고 사업 채팅에 알립니다. 한 파일은 100MB까지 올릴 수 있습니다.</p>
+    <label class="field">사업<select id="up">${projectOptions(null,"기타")}</select></label>
+    <label class="drop" id="drop"><input class="file-input" type="file" id="uf" multiple>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+      <strong>파일 선택</strong><small>여기에 파일을 끌어놓아도 됩니다.</small></label>
+    <button class="go" id="ub" disabled>올리기</button><div id="ur" aria-live="polite"></div></form>`;
+  const input = $("#uf"), drop = $("#drop"), out = $("#ur"), button = $("#ub"), projectSelect = $("#up");
+  let files = [], uploading = false;
+  function selectFiles(list) {
+    files = Array.from(list);
+    button.disabled = !files.length;
+    out.innerHTML = files.map(f => `<div class="file-row"><b>${esc(f.name)}</b><p class="muted">대기 중</p><progress max="1" value="0" aria-label="${esc(f.name)} 진행 상태"></progress></div>`).join("");
+  }
+  input.onchange = () => selectFiles(input.files);
+  drop.ondragover = e => { e.preventDefault(); if (!uploading) drop.classList.add("drag"); };
+  drop.ondragleave = () => drop.classList.remove("drag");
+  drop.ondrop = e => {
+    e.preventDefault();
+    drop.classList.remove("drag");
+    if (!uploading && e.dataTransfer.files.length) selectFiles(e.dataTransfer.files);
+  };
+  $("#upload").onsubmit = async e => {
+    e.preventDefault();
+    if (uploading || !files.length) return;
+    const project = projectSelect.value;
+    uploading = button.disabled = input.disabled = projectSelect.disabled = true;
+    const rows = out.querySelectorAll(".file-row");
+    const failed = [];
+    for (const [index, f] of files.entries()) {
+      const row = rows[index], status = row.querySelector("p"), bar = row.querySelector("progress");
+      status.classList.remove("error");
+      status.textContent = "올리는 중…";
+      bar.removeAttribute("value");
+      try {
+        let j;
+        if (CLOUD) {
+          // utobit.net: 4MB 조각으로 나눠 맡겨 두면 사무실 PC가 받아 나스에 넣음
+          const CH = 4 * 1024 * 1024, total = Math.max(1, Math.ceil(f.size / CH));
+          if (total > 25) throw new Error("100MB까지 올릴 수 있습니다");
+          const id = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+          bar.max = total; bar.value = 0;
+          for (let part = 0; part < total; part++) {
+            j = await api(`/api/upload?project=${encodeURIComponent(project)}&name=${encodeURIComponent(f.name)}&id=${id}&part=${part}&total=${total}&size=${f.size}`, {
+              method:"POST", headers:{ "Content-Type":"application/octet-stream" }, body:f.slice(part * CH, (part + 1) * CH)
+            });
+            bar.value = part + 1;
+          }
+        } else {
+          j = await api(`/api/upload?project=${encodeURIComponent(project)}&name=${encodeURIComponent(f.name)}`, {
+            method:"POST", headers:{ "Content-Type":"application/octet-stream" }, body:f
+          });
+        }
+        status.textContent = `완료 · ${Math.round(j.size / 1024)} KB` + (CLOUD ? " · 나스 '폰에서 받은 파일'에 들어감" + (pcNote ? "(PC 켜지면)" : "") : "");
+        bar.max = 1;
+        bar.value = 1;
+      } catch (error) {
+        status.textContent = error.message;
+        status.classList.add("error");
+        bar.value = 0;
+        failed.push(f);
+      }
+    }
+    input.value = "";
+    files = failed;
+    uploading = input.disabled = projectSelect.disabled = false;
+    button.disabled = !failed.length;
+    if (failed.length) {
+      button.textContent = "실패한 파일 다시 올리기";
+      for (const row of rows) if (!row.querySelector(".error")) row.remove();
+      toast(`${failed.length}개 파일을 올리지 못했습니다.`);
+    } else {
+      toast("파일을 올렸습니다.");
+    }
+  };
+  input.addEventListener("change", () => { button.textContent = "올리기"; });
+  drop.addEventListener("drop", () => { if (!uploading) button.textContent = "올리기"; });
+}
+
+// ---- 2쪽: 사업 폴더(소평·전평·환평·환경보전방안·검토서 → 사업 폴더 → 하위 폴더) ----
+const chev = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+const folderIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+const catLong = { "소평":"소규모 환경영향평가", "전평":"전략환경영향평가", "환평":"환경영향평가", "환경보전방안":"환경보전방안", "검토서":"환경성검토·수질오염총량 검토서" };
+async function vFolders(view) {
+  const j = await api("/api/folders");
+  if (view !== S.view) return;
+  const cats = (j.cats || []).map(c => {
+    const items = c.items || [];
+    const list = items.length ? items.map(p => {
+      const subs = (p.subs || []).length
+        ? p.subs.map(s => `<div class="sub">${folderIcon}${esc(s)}</div>`).join("")
+        : '<small>하위 폴더 없음</small>';
+      return `<details class="proj"><summary><span style="color:${color(p.name)}">${folderIcon}</span>
+        <span style="flex:1">${esc(p.name)}<br><small>${esc(p.year)} · 하위 폴더 ${(p.subs || []).length}개 · 최근 ${esc(p.modified)}</small></span>${chev}</summary>
+        <div class="subs">${subs}</div></details>`;
+    }).join("") : '<p class="muted" style="padding:14px 18px">이 분야 사업 폴더가 없습니다.</p>';
+    const badge = c.name.length > 3 ? c.name.slice(0, 2) : c.name;
+    return `<details class="card cat"><summary><span class="cat-badge">${esc(badge)}</span>
+      <div><b>${esc(c.name)}</b><br><small>${esc(catLong[c.name] || "")} · 사업 ${items.length}건</small></div>${chev}</summary>${list}</details>`;
+  }).join("");
+  main.innerHTML = `<div class="between section"><h2>사업 폴더</h2><small>작업 폴더 기준</small></div><div class="stack">${cats}</div>`;
+}
+// ---- 3쪽: 참여인원(사람별 진행 중인 사업) ----
+async function vPeople(view) {
+  const j = await api("/api/status");
+  if (view !== S.view) return;
+  S.projects = j.projects || [];
+  const me = j.me || {};
+  const people = [{ who: me.who || "나", projects: me.projects || [], me: true }, ...(j.team || [])];
+  const cards = people.map(p => {
+    const ing = (p.projects || []).filter(x => percent(x.total) < 100);
+    const when = p.me ? "" : (p.updated ? " · " + esc(String(p.updated).replace("T", " ").slice(0, 16)) : "");
+    const rows = ing.length
+      ? ing.map(x => '<div class="team-project">' + progress(x, false) + '</div>').join("")
+      : '<p class="muted" style="margin-top:10px">진행 중인 사업이 없습니다.</p>';
+    return `<article class="card"><div class="person"><span class="avatar">${esc(String(p.who || "?").slice(0, 1))}</span>
+      <div style="flex:1"><h3>${esc(p.who)}${p.me ? ' <span class="pill">나</span>' : ""}</h3><small>진행 중 ${ing.length}건${when}</small></div></div>${rows}</article>`;
+  }).join("");
+  main.innerHTML = `<div class="between section"><h2>참여인원</h2><small>${people.length}명</small></div><div class="stack">${cards}</div>`;
+}
+// ---- 4쪽: 더보기(채팅·파일 올리기·내 사업 진행도) ----
+async function vMore(view) {
+  main.innerHTML = `<h2 class="section">더보기</h2><div class="more-grid">
+    <button data-go="chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15a3 3 0 0 1-3 3H9l-5 3V7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3zM8 9h8m-8 4h5"/></svg>채팅</button>
+    <button data-go="up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>파일 올리기</button>
+    <button data-go="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M8 16v-3m5 3V9m5 7V5"/></svg>내 사업 진행도</button></div>`;
+  main.querySelectorAll("[data-go]").forEach(b => b.onclick = () => show(b.dataset.go));
+}
+
+let entered = false;
+function openMode() {
+  const inApp = installed();
+  $("#install").hidden = inApp;
+  $("#app").hidden = !inApp;
+  if (inApp) {
+    if (!entered) {
+      // 한 번 터치해야 들어감(바로 업무 화면이 뜨지 않게). 그동안 서버 연결은 미리 깨워 둠
+      const sp = $("#splash"); sp.hidden = false; $("#app").hidden = true;
+      fetch(apiUrl("/api/me"), { headers:{ "X-Eray":"1" } }).catch(() => {});
+      const go = () => { if (entered) return; entered = true; sp.hidden = true; $("#app").hidden = false; boot(); };
+      sp.onclick = go; sp.onkeydown = e => { if (e.key === "Enter" || e.key === " ") go(); };
+      return;
+    }
+    boot();
+  } else {
+    ++S.view; $("#splash").hidden = true;
+    navigation(false);
+    $("#toast").hidden = true;
+    if (!installEvt && !$("#install-button").hidden) installGuide();
+  }
+}
+if (standalone.addEventListener) standalone.addEventListener("change", openMode);
+else if (standalone.addListener) standalone.addListener(openMode);
+openMode();
+</script>
+</body>
+</html>

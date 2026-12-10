@@ -1,0 +1,8 @@
+{
+  "name": "utobit-net",
+  "private": true,
+  "description": "utobit.net 정적 사이트 + netlify/functions(ereai 업무판 폰 웹 저장소)",
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0"
+  }
+}

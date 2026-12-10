@@ -10,3 +10,6 @@ Thumbs.db
 *.apk
 *.exe
 *.msix
+
+# Netlify 함수 의존성
+node_modules/

@@ -49,18 +49,8 @@
   to   = "/room/index.html"
   status = 200
 
-# /ereai — 이레이앤씨 업무판(폰 보기). 사무실 PC의 업무판 웹(Tailscale Funnel)으로 넘김. 302라 주소가 바뀌어도 여기만 고치면 됨
-[[redirects]]
-  from = "/ereai"
-  to   = "https://desktop-mun9src.tail8c79b0.ts.net/"
-  status = 302
-  force  = true
-
-[[redirects]]
-  from = "/ereai/*"
-  to   = "https://desktop-mun9src.tail8c79b0.ts.net/"
-  status = 302
-  force  = true
+# /ereai — 이레이앤씨 업무판(폰 보기). 화면은 ereai/ 폴더, 자료는 netlify/functions/ereai.mjs(Netlify Blobs).
+# 사무실 PC 업무판이 켜져 있을 때 자료를 올려 두므로 PC가 꺼져도 폰에서 볼 수 있음.
 
 # 404 fallback
 [[redirects]]
@@ -74,7 +64,13 @@
   [headers.values]
     X-Robots-Tag = "noindex, nofollow, noarchive"
 
-# /player/globe/docs = master planning/rule docs (content served only to registered devices). noindex
+[[headers]]
+  for = "/ereai/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow, noarchive"
+    Cache-Control = "no-cache"
+
+# /player/globe/docs =master planning/rule docs (content served only to registered devices). noindex
 [[headers]]
   for = "/player/globe/docs/*"
   [headers.values]
