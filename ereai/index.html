@@ -400,12 +400,13 @@ function dayDiff(date, base) {
 function scheduleRow(i, t0) {
   const days = dayDiff(i.end || i.date, t0);
   const due = days === 0 ? "D-day" : days > 0 ? "D-" + days : "D+" + Math.abs(days);
+  const k = S.items.indexOf(i);
   return `<article class="card it ${i.done ? "done" : ""} ${i.mine ? "" : "team"}" style="--accent:${color(i.project)}">
-    <div class="tx"><b>${esc(i.project)}</b>${i.end ? ' <small>~' + shortDate(i.end) + '</small>' : ""}
-      <div class="pills">${i.mine ? "" : '<span class="pill">팀 일정</span>'}${i.kind ? '<span class="pill">' + esc(i.kind) + '</span>' : ""}
+    <div class="tx"${i.id ? ` data-edit="${k}" role="button" tabindex="0" aria-label="일정 고치기"` : ""}><b>${esc(i.project)}</b>${i.end ? ' <small>~' + shortDate(i.end) + '</small>' : ""}
+      <div class="pills">${i.mine ? "" : '<span class="pill">팀 일정</span>'}${i.waiting ? '<span class="pill">반영 대기</span>' : ""}${i.kind ? '<span class="pill">' + esc(i.kind) + '</span>' : ""}
       ${i.done ? '<span class="pill">완료</span>' : Number.isFinite(days) ? '<span class="pill ' + (days <= 0 ? "deadline" : "") + '">' + due + '</span>' : ""}</div>
       <p class="task">${esc(i.text)}</p></div>
-    ${i.mine && i.id ? `<button class="sm" data-id="${esc(i.id)}">${i.done ? "되돌림" : "완료"}</button>` : ""}</article>`;
+    ${i.id ? `<button class="sm" data-done="${k}">${i.done ? "되돌림" : "완료"}</button>` : ""}</article>`;
 }
 const projectOptions = (selected, fallback) => [...S.projects, ...(fallback ? [fallback] : [])].map(p =>
   `<option value="${esc(p)}"${p === selected ? " selected" : ""}>${esc(p)}</option>`).join("");
@@ -421,6 +422,7 @@ async function vCal(view) {
   const y = S.month.getFullYear(), m = S.month.getMonth();
   const hol = j.holidays || {};
   const all = (j.items || []).filter(i => S.team || i.mine);
+  S.items = all; S.owners = j.owners || [{ key:"", who:"나", projects:S.projects }];
   const on = d => all.filter(i => i.date === d || (i.end && i.date <= d && i.end >= d));
   // 월간 칸: 첫 주 일요일부터 6주(필요한 만큼)
   const first = new Date(y, m, 1), start = new Date(y, m, 1 - first.getDay());
@@ -470,13 +472,16 @@ async function vCal(view) {
     <button class="fab" id="fab" aria-label="일정 넣기">+</button>
     <div class="sheet-back" id="sb" hidden></div>
     <form class="sheet" id="add" hidden>
-      <div class="grab"></div><h3>일정 넣기</h3>
+      <div class="grab"></div><h3 id="sh">일정 넣기</h3>
+      <label class="field">누구 달력<select id="ao">${S.owners.map(o => `<option value="${esc(o.key)}">${esc(o.who)}</option>`).join("")}</select></label>
       <div class="row"><label class="field">날짜<input type="date" id="ad" value="${S.sel}"></label>
       <label class="field">끝날짜 (선택)<input type="date" id="ae"></label></div>
-      <label class="field">사업<select id="ap">${projectOptions(null, "개인")}</select></label>
+      <label class="field">사업<select id="ap"></select></label>
       <label class="field">내용<input id="at" placeholder="예) 원주시 협의 회의"></label>
       <label class="field">구분 (선택)<input id="ak" placeholder="확정, 예정, 회의 등"></label>
-      <button class="go">넣기</button></form>`;
+      <p class="muted" id="an" hidden>다른 사람 달력은 그 사람 PC 업무판이 켜지면 반영됩니다.</p>
+      <button class="go" id="as">넣기</button>
+      <button type="button" class="sm" id="ax" hidden style="color:#c62828">이 일정 지우기</button></form>`;
   $("#pv").onclick = () => { S.month = new Date(y, m - 1, 1); show("cal", false); };
   $("#nx").onclick = () => { S.month = new Date(y, m + 1, 1); show("cal", false); };
   $("#tt").onclick = () => { S.month = new Date(now.getFullYear(), now.getMonth(), 1); S.sel = t0; show("cal", false); };
@@ -488,16 +493,52 @@ async function vCal(view) {
     show("cal", false);
   });
   main.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => { S.mode = b.dataset.mode; show("cal", false); });
-  main.querySelectorAll("[data-id]").forEach(b => b.onclick = () =>
-    submit(b, () => post("/api/schedule/done", { id: b.dataset.id }), () => show("cal", false)));
-  const sheet = $("#add"), back = $("#sb");
-  const open = v => { sheet.hidden = back.hidden = !v; if (v) setTimeout(() => $("#at").focus(), 50); };
+  const done = r => r && r.queued ? "요청을 남겼습니다. 반영되면 달력에 보입니다." : "";
+  const rawProject = i => i.rawProject || (i.owner ? String(i.project).replace(/^[^·]*·/, "") : i.project);
+  main.querySelectorAll("[data-done]").forEach(b => b.onclick = () => {
+    const i = S.items[+b.dataset.done]; let r;
+    submit(b, async () => { r = await post("/api/schedule/done", { id: i.id, owner: i.owner || "", project: rawProject(i) }); }, () => { if (done(r)) toast(done(r)); show("cal", false); });
+  });
+  const sheet = $("#add"), back = $("#sb"), ownerSel = $("#ao"), prjSel = $("#ap");
+  let editing = null;
+  const fillProjects = (selected) => {
+    const o = S.owners.find(x => x.key === ownerSel.value) || S.owners[0];
+    const list = [...new Set([...(o.projects || []), ...(o.key ? [] : ["개인"]), ...(selected ? [selected] : [])])];
+    prjSel.innerHTML = list.map(p => `<option value="${esc(p)}"${p === selected ? " selected" : ""}>${esc(p)}</option>`).join("");
+    $("#an").hidden = !ownerSel.value;
+  };
+  ownerSel.onchange = () => fillProjects();
+  const open = (v, it) => {
+    sheet.hidden = back.hidden = !v; if (!v) return;
+    editing = it || null;
+    $("#sh").textContent = it ? "일정 고치기" : "일정 넣기";
+    $("#as").textContent = it ? "저장" : "넣기";
+    $("#ax").hidden = !it;
+    ownerSel.disabled = !!it;
+    ownerSel.value = it ? (it.owner || "") : "";
+    fillProjects(it ? rawProject(it) : null);
+    $("#ad").value = it ? it.date : S.sel; $("#ae").value = it ? (it.end || "") : "";
+    $("#at").value = it ? it.text : ""; $("#ak").value = it ? (it.kind || "") : "";
+    setTimeout(() => $("#at").focus(), 50);
+  };
   $("#fab").onclick = () => open(true); back.onclick = () => open(false);
+  main.querySelectorAll("[data-edit]").forEach(el => {
+    const go = () => open(true, S.items[+el.dataset.edit]);
+    el.onclick = go; el.onkeydown = e => { if (e.key === "Enter") go(); };
+  });
+  $("#ax").onclick = () => {
+    if (!editing) return;
+    const it = editing; let r;
+    submit($("#ax"), async () => { r = await post("/api/schedule/delete", { id: it.id, owner: it.owner || "", project: rawProject(it) }); },
+      () => { toast(done(r) || "일정을 지웠습니다."); open(false); show("cal", false); });
+  };
   sheet.onsubmit = e => {
     e.preventDefault();
-    submit($("#add button"), () => post("/api/schedule", {
-      date: $("#ad").value, end: $("#ae").value, project: $("#ap").value, text: $("#at").value, kind: $("#ak").value
-    }), () => { toast("일정을 넣었습니다."); S.sel = $("#ad").value; S.mode = "day"; show("cal", false); });
+    const body = { owner: ownerSel.value, date: $("#ad").value, end: $("#ae").value, project: prjSel.value, text: $("#at").value, kind: $("#ak").value };
+    const it = editing; let r;
+    if (it) Object.assign(body, { id: it.id, owner: it.owner || "" });
+    submit($("#as"), async () => { r = await post(it ? "/api/schedule/edit" : "/api/schedule", body); },
+      () => { toast(done(r) || (it ? "일정을 고쳤습니다." : "일정을 넣었습니다.")); S.sel = body.date; S.mode = "day"; show("cal", false); });
   };
 }
 async function vChat(view) {

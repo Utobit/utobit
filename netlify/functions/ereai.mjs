@@ -114,27 +114,33 @@ export default async (req) => {
     if (r === "schedules") {
       const s = await snap("schedules"), q = await queue(st);
       const items = (s.items || []).map(x => ({ ...x }));
+      // 아직 PC가 안 가져간 변경을 화면에 미리 보여 줌
+      const own = it => (s.owners || []).find(o => o.key === (it.owner || "")) || { who: "나" };
       for (const it of q) {
-        if (it.type === "done") { const x = items.find(y => y.id && y.id === it.id); if (x) { x.done = !x.done; x.waiting = true; } }
-        if (it.type === "schedule") items.push({ id: "", date: it.date, end: it.end, project: it.project, text: it.text, kind: it.kind, done: false, basis: "폰에서 넣음(PC 켜지면 반영)", mine: true, waiting: true });
+        const x = it.id ? items.find(y => y.id === it.id && (y.owner || "") === (it.owner || "")) : null;
+        if (it.type === "done" && x) { x.done = !x.done; x.waiting = true; }
+        if (it.type === "delete" && x) { x.deleted = true; }
+        if (it.type === "edit" && x) Object.assign(x, { date: it.date, end: it.end, text: it.text, kind: it.kind, waiting: true });
+        if (it.type === "schedule") items.push({ id: "", owner: it.owner || "", date: it.date, end: it.end, project: it.owner ? own(it).who + "·" + it.project : it.project, text: it.text, kind: it.kind, done: false, basis: "폰에서 넣음(PC 켜지면 반영)", mine: !it.owner, waiting: true });
       }
-      return J({ ...s, ok: true, items, pc: await pcInfo(st) });
+      return J({ ...s, ok: true, items: items.filter(x => !x.deleted), pc: await pcInfo(st) });
     }
-    if (r === "schedule") {
+    if (r === "schedule" || r === "schedule/edit") {
       if (m !== "POST") return fail(405, "POST만");
       const o = await readJson(req), date = str(o.date, 10), end = str(o.end, 10), text = str(o.text, 200);
       if (!DATE.test(date)) return fail(400, "날짜는 yyyy-MM-dd 형식이어야 합니다");
       if (end && (!DATE.test(end) || end <= date)) return fail(400, "끝 날짜가 잘못되었습니다");
       if (!text) return fail(400, "일정 내용이 비었습니다");
-      await st.setJSON("q/" + newId(), { type: "schedule", project: str(o.project, 60), date, end, text, kind: str(o.kind, 20), dev: dev.name, at: new Date().toISOString() });
-      return J({ ok: true });
+      if (r === "schedule/edit" && !str(o.id, 20)) return fail(400, "id가 없습니다");
+      await st.setJSON("q/" + newId(), { type: r === "schedule" ? "schedule" : "edit", id: str(o.id, 20), owner: str(o.owner, 80), project: str(o.project, 60), date, end, text, kind: str(o.kind, 20), dev: dev.name, at: new Date().toISOString() });
+      return J({ ok: true, queued: true });
     }
-    if (r === "schedule/done") {
+    if (r === "schedule/done" || r === "schedule/delete") {
       if (m !== "POST") return fail(405, "POST만");
-      const id = str((await readJson(req)).id, 20);
+      const o = await readJson(req), id = str(o.id, 20);
       if (!id) return fail(400, "id가 없습니다");
-      await st.setJSON("q/" + newId(), { type: "done", id, dev: dev.name, at: new Date().toISOString() });
-      return J({ ok: true });
+      await st.setJSON("q/" + newId(), { type: r.slice(9), id, owner: str(o.owner, 80), project: str(o.project, 60), dev: dev.name, at: new Date().toISOString() });
+      return J({ ok: true, queued: true });
     }
     if (r === "chat") {
       if (m === "POST") {
