@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="이레 업무판">
+<meta name="apple-mobile-web-app-title" content="환경부 업무판">
 <link rel="manifest" href="/ereai/manifest.json">
 <link rel="icon" href="/ereai/icon-192.png">
 <link rel="apple-touch-icon" href="/ereai/icon-192.png">
-<title>이레이앤씨 업무판</title>
+<title>환경부 업무판</title>
 <style>
 :root {
   color-scheme: light;
@@ -189,21 +189,21 @@ nav { background:#ffffffee; backdrop-filter:saturate(1.4) blur(10px); }
 <body>
 <section id="install" class="install" hidden>
   <div class="card stack install-card">
-    <img class="mark" src="/ereai/icon-192.png" alt="이레이앤씨 회사 마크" width="90" height="90">
-    <div><h1>이레 업무판</h1><p class="muted">현장에서도 사업 현황, 일정, 채팅을 한곳에서.</p></div>
+    <img class="mark" src="/ereai/icon-192.png" alt="업무판 아이콘" width="90" height="90">
+    <div><h1>환경부 업무판</h1><p class="muted">현장에서도 사업 현황, 일정, 채팅을 한곳에서.</p></div>
     <button class="go" id="install-button" type="button">바탕화면에 설치</button>
     <p class="install-guide muted" id="install-guide" aria-live="polite" hidden></p>
-    <p class="muted">설치 후 바탕화면의 이레 아이콘으로 여세요.</p>
+    <p class="muted">설치 후 바탕화면의 업무판 아이콘으로 여세요.</p>
   </div>
 </section>
 <div id="splash" class="splash" hidden role="button" tabindex="0" aria-label="눌러서 시작">
-  <div><img class="mark" src="/ereai/icon-192.png" alt="" width="112" height="112"><h1>이레 업무판</h1><p class="muted">이레이앤씨 환경사업부</p>
+  <div><img class="mark" src="/ereai/icon-192.png" alt="" width="112" height="112"><h1>환경부 업무판</h1><p class="muted">환경사업부</p>
   <div class="tap">터치해서 시작 ›</div></div>
 </div>
 <div id="app" hidden>
   <header class="appbar"><div class="appbar-inner">
     <img class="mark" src="/ereai/icon-192.png" alt="" width="42" height="42">
-    <h1>이레이앤씨 업무판</h1><span class="device muted" id="who" hidden></span>
+    <h1>환경부 업무판</h1><span class="device muted" id="who" hidden></span>
   </div></header>
   <main id="main"></main>
   <nav id="nav" aria-label="업무판 메뉴" hidden><div class="nav-inner">
@@ -233,7 +233,7 @@ window.addEventListener("beforeinstallprompt", e => {
 });
 window.addEventListener("appinstalled", () => {
   installEvt = null;
-  $("#install-guide").textContent = "설치했습니다. 바탕화면의 이레 아이콘으로 여세요.";
+  $("#install-guide").textContent = "설치했습니다. 바탕화면의 업무판 아이콘으로 여세요.";
   $("#install-guide").hidden = false;
   $("#install-button").hidden = true;
 });
@@ -264,7 +264,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register(BASE + "/sw.j
 
 let pcNote = "";
 const api = async (url, opt = {}) => {
-  if (!installed()) throw new Error("바탕화면의 이레 아이콘으로 여세요.");
+  if (!installed()) throw new Error("바탕화면의 업무판 아이콘으로 여세요.");
   opt.headers = Object.assign({ "X-Eray": "1" }, opt.headers || {});
   const r = await fetch(apiUrl(url), opt);
   let j = {};
