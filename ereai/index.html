@@ -138,6 +138,25 @@ body.with-nav .toast { bottom:calc(78px + var(--bottom)); }
 .sheet { position:fixed; left:0; right:0; bottom:0; z-index:8; display:grid; gap:10px; max-width:680px; margin:auto; background:var(--paper);
   border-radius:24px 24px 0 0; padding:10px 18px calc(18px + var(--bottom)); box-shadow:0 -10px 30px #0f2a4022; }
 .grab { width:44px; height:5px; border-radius:3px; background:var(--line); margin:2px auto 6px; }
+/* 날짜 팝업: 그날 일정 요약(사업·건) → 누르면 아래에 상세 + 연필(고치기) */
+.day-pop { max-height:78vh; overflow:auto; align-content:start; }
+.dp-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.dp-head h3 { margin:0; font-size:19px; } .dp-head h3.hol { color:var(--danger); } .dp-head h3.sat { color:var(--sat); }
+.dp-x { width:38px; height:38px; border:0; border-radius:12px; background:var(--soft); font-size:18px; color:var(--muted); }
+.dp-list { display:grid; gap:6px; }
+.dp-row { display:flex; align-items:center; gap:10px; width:100%; min-height:48px; padding:9px 12px; text-align:left; font:inherit; color:var(--ink);
+  background:var(--paper); border:1px solid var(--line); border-left:5px solid var(--accent); border-radius:14px; }
+.dp-row b { flex:none; max-width:42%; font-size:13.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dp-row .dp-t { flex:1; min-width:0; font-size:14.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dp-row.on { background:var(--blue-soft); border-color:var(--blue); border-left-color:var(--accent); }
+.dp-row.dn .dp-t { text-decoration:line-through; color:var(--muted); }
+.dp-detail { padding:14px; border-radius:16px; background:var(--soft); display:grid; gap:8px; }
+.dp-detail dl { display:grid; grid-template-columns:4.2em 1fr; gap:4px 10px; margin:0; font-size:14.5px; }
+.dp-detail dt { color:var(--muted); } .dp-detail dd { margin:0; }
+.dp-acts { display:flex; gap:8px; justify-content:flex-end; }
+.pen { display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:0 14px; border:0; border-radius:12px; background:var(--blue-strong); color:#fff; font-weight:700; }
+.pen svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.dp-add { min-height:46px; border:1.5px dashed var(--blue); border-radius:14px; background:transparent; color:var(--blue-strong); font-weight:750; font-size:16px; }
 .it { background:var(--paper); }
 .card { border-color:var(--line); }
 .appbar { background:#ffffffee; backdrop-filter:saturate(1.4) blur(10px); }
@@ -397,16 +416,17 @@ const shortDate = value => esc(value.slice(5).replace("-","/"));
 function dayDiff(date, base) {
   return Math.round((Date.parse(date + "T00:00:00Z") - Date.parse(base + "T00:00:00Z")) / 86400000);
 }
+const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>';
 function scheduleRow(i, t0) {
   const days = dayDiff(i.end || i.date, t0);
   const due = days === 0 ? "D-day" : days > 0 ? "D-" + days : "D+" + Math.abs(days);
   const k = S.items.indexOf(i);
   return `<article class="card it ${i.done ? "done" : ""} ${i.mine ? "" : "team"}" style="--accent:${color(i.project)}">
-    <div class="tx"${i.id ? ` data-edit="${k}" role="button" tabindex="0" aria-label="일정 고치기"` : ""}><b>${esc(i.project)}</b>${i.end ? ' <small>~' + shortDate(i.end) + '</small>' : ""}
+    <div class="tx"><b>${esc(i.project)}</b>${i.end ? ' <small>~' + shortDate(i.end) + '</small>' : ""}
       <div class="pills">${i.mine ? "" : '<span class="pill">팀 일정</span>'}${i.waiting ? '<span class="pill">반영 대기</span>' : ""}${i.kind ? '<span class="pill">' + esc(i.kind) + '</span>' : ""}
       ${i.done ? '<span class="pill">완료</span>' : Number.isFinite(days) ? '<span class="pill ' + (days <= 0 ? "deadline" : "") + '">' + due + '</span>' : ""}</div>
       <p class="task">${esc(i.text)}</p></div>
-    ${i.id ? `<button class="sm" data-done="${k}">${i.done ? "되돌림" : "완료"}</button>` : ""}</article>`;
+    ${i.id ? `<div style="display:grid;gap:6px"><button class="sm" data-edit="${k}" aria-label="고치기">${PEN}</button><button class="sm" data-done="${k}">${i.done ? "되돌림" : "완료"}</button></div>` : ""}</article>`;
 }
 const projectOptions = (selected, fallback) => [...S.projects, ...(fallback ? [fallback] : [])].map(p =>
   `<option value="${esc(p)}"${p === selected ? " selected" : ""}>${esc(p)}</option>`).join("");
@@ -481,14 +501,17 @@ async function vCal(view) {
       <label class="field">구분 (선택)<input id="ak" placeholder="확정, 예정, 회의 등"></label>
       <p class="muted" id="an" hidden>다른 사람 달력은 그 사람 PC 업무판이 켜지면 반영됩니다.</p>
       <button class="go" id="as">넣기</button>
-      <button type="button" class="sm" id="ax" hidden style="color:#c62828">이 일정 지우기</button></form>`;
+      <button type="button" class="sm" id="ax" hidden style="color:#c62828">이 일정 지우기</button></form>
+    <div class="sheet-back" id="dpb" hidden></div>
+    <section class="sheet day-pop" id="dp" role="dialog" aria-modal="true" aria-label="날짜 일정" hidden></section>`;
   $("#pv").onclick = () => { S.month = new Date(y, m - 1, 1); show("cal", false); };
   $("#nx").onclick = () => { S.month = new Date(y, m + 1, 1); show("cal", false); };
   $("#tt").onclick = () => { S.month = new Date(now.getFullYear(), now.getMonth(), 1); S.sel = t0; show("cal", false); };
   $("#tm").onchange = e => { S.team = e.target.checked; show("cal", false); };
+  // 날짜 누르면 바로 그날 팝업(아래 목록도 그날로 바뀜)
   main.querySelectorAll(".cell").forEach(b => b.onclick = () => {
     const k = b.dataset.d;
-    if (S.sel === k && S.mode === "day") { S.mode = "week"; } else { S.sel = k; S.mode = "day"; }
+    S.sel = k; S.mode = "day"; S.popup = k;
     const d = new Date(k + "T00:00:00"); if (d.getMonth() !== m) S.month = new Date(d.getFullYear(), d.getMonth(), 1);
     show("cal", false);
   });
@@ -540,6 +563,42 @@ async function vCal(view) {
     submit($("#as"), async () => { r = await post(it ? "/api/schedule/edit" : "/api/schedule", body); },
       () => { toast(done(r) || (it ? "일정을 고쳤습니다." : "일정을 넣었습니다.")); S.sel = body.date; S.mode = "day"; show("cal", false); });
   };
+  // ---- 날짜 팝업 ----
+  const dp = $("#dp"), dpb = $("#dpb");
+  const closeDay = () => { dp.hidden = dpb.hidden = true; S.popup = ""; };
+  dpb.onclick = closeDay;
+  const detail = i => {
+    const ds = dayDiff(i.end || i.date, t0);
+    const state = i.done ? "완료" : ds === 0 ? "D-day" : ds > 0 ? "D-" + ds : "지남(D+" + Math.abs(ds) + ")";
+    const rows = [["사업", esc(i.project)], ["내용", esc(i.text)], ["기간", esc(i.date) + (i.end ? " ~ " + esc(i.end) : "")],
+      ["구분", esc(i.kind || "-")], ["상태", state + (i.waiting ? " · 반영 대기" : "")], ...(i.basis ? [["근거", esc(i.basis)]] : []), ...(!i.mine ? [["달력", "팀 일정"]] : [])];
+    return `<div class="dp-detail"><dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>
+      ${i.id ? `<div class="dp-acts"><button type="button" class="sm" id="dpd">${i.done ? "되돌림" : "완료"}</button><button type="button" class="pen" id="dpe">${PEN}고치기</button></div>` : '<p class="muted">반영된 뒤 고칠 수 있습니다.</p>'}</div>`;
+  };
+  const openDay = (k, pick) => {
+    const list = on(k), d = new Date(k + "T00:00:00"), wd = d.getDay();
+    let sel = Number.isInteger(pick) ? pick : list.length === 1 ? 0 : -1;
+    const render = () => {
+      dp.innerHTML = `<div class="grab"></div>
+        <div class="dp-head"><h3 class="${(wd === 0 || hol[k]) ? "hol" : wd === 6 ? "sat" : ""}">${d.getMonth() + 1}월 ${d.getDate()}일 (${"일월화수목금토"[wd]})${hol[k] ? " · " + esc(hol[k]) : ""}${list.length ? ` <small class="muted">${list.length}건</small>` : ""}</h3>
+        <button type="button" class="dp-x" id="dpx" aria-label="닫기">✕</button></div>
+        ${list.length ? `<div class="dp-list">${list.map((i, n) => `<button type="button" class="dp-row ${n === sel ? "on" : ""} ${i.done ? "dn" : ""}" data-n="${n}" style="--accent:${color(i.project)}"><b>${esc(i.project)}</b><span class="dp-t">${esc(i.text)}</span>${i.kind ? `<span class="pill">${esc(i.kind)}</span>` : ""}</button>`).join("")}</div>`
+          : '<p class="muted" style="margin:4px 2px">이날 일정이 없습니다.</p>'}
+        ${sel >= 0 ? detail(list[sel]) : list.length > 1 ? '<p class="muted" style="margin:0 2px;font-size:14px">건을 누르면 자세히 보입니다.</p>' : ""}
+        <button type="button" class="dp-add" id="dpa">+ 추가하기</button>`;
+      $("#dpx").onclick = closeDay;
+      dp.querySelectorAll(".dp-row").forEach(b => b.onclick = () => { sel = +b.dataset.n === sel ? -1 : +b.dataset.n; render(); });
+      $("#dpa").onclick = () => { closeDay(); S.sel = k; open(true); $("#ad").value = k; };
+      if (sel >= 0) {
+        const it = list[sel];
+        const pe = $("#dpe"); if (pe) pe.onclick = () => { closeDay(); open(true, it); };
+        const dd = $("#dpd"); if (dd) dd.onclick = () => { let r; submit(dd, async () => { r = await post("/api/schedule/done", { id: it.id, owner: it.owner || "", project: rawProject(it) }); }, () => { if (done(r)) toast(done(r)); S.popup = k; show("cal", false); }); };
+      }
+    };
+    render();
+    dp.hidden = dpb.hidden = false;
+  };
+  if (S.popup) openDay(S.popup);
 }
 async function vChat(view) {
   await loadProjects();
