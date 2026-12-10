@@ -268,7 +268,24 @@ const apiUrl = url => {
   const [p, q] = url.replace(/^\/api\//, "").split("?");
   return "/.netlify/functions/ereai?r=" + encodeURIComponent(p) + (q ? "&" + q : "");
 };
-if ("serviceWorker" in navigator) navigator.serviceWorker.register(BASE + "/sw.js", { scope: BASE + "/" }).catch(() => {});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register(BASE + "/sw.js", { scope: BASE + "/", updateViaCache: "none" }).then(reg => { SWREG = reg; }).catch(() => {});
+// 자동 업데이트: 열 때 받은 화면 파일과 지금 서버의 화면 파일을 비교해, 바뀌었으면 알아서 다시 연다
+// (앱으로 돌아올 때·5분마다 확인. 일정 넣기 창을 쓰는 중이면 닫을 때까지 미룸)
+let SWREG = null, PAGE_SIG = null;
+const pageSig = async () => { const t = await (await fetch(location.pathname + "?u=" + Date.now(), { cache: "no-store" })).text(); let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 + t.charCodeAt(i)) | 0; return t.length + ":" + h; };
+pageSig().then(s => { PAGE_SIG = s; }).catch(() => {});
+async function checkUpdate() {
+  if (!PAGE_SIG || document.hidden) return;
+  let s; try { s = await pageSig(); } catch { return; }
+  if (s === PAGE_SIG) return;
+  if (SWREG) SWREG.update().catch(() => {});
+  const busy = () => [...document.querySelectorAll("form.sheet")].some(f => !f.hidden);
+  const go = () => { if (busy()) return setTimeout(go, 3000); try { sessionStorage.setItem("eray-auto-enter", "1"); } catch {} toast("새 판으로 바꿉니다…"); setTimeout(() => location.reload(), 900); };
+  go();
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
+window.addEventListener("pageshow", e => { if (e.persisted) checkUpdate(); });
+setInterval(checkUpdate, 5 * 60 * 1000);
 
 let pcNote = "";
 const api = async (url, opt = {}) => {
@@ -807,6 +824,9 @@ function openMode() {
   $("#install").hidden = inApp;
   $("#app").hidden = !inApp;
   if (inApp) {
+    // 자동 업데이트로 다시 연 경우엔 첫 화면(터치) 없이 바로 들어감
+    let auto = false; try { auto = sessionStorage.getItem("eray-auto-enter") === "1"; sessionStorage.removeItem("eray-auto-enter"); } catch {}
+    if (auto) entered = true;
     if (!entered) {
       // 한 번 터치해야 들어감(바로 업무 화면이 뜨지 않게). 그동안 서버 연결은 미리 깨워 둠
       const sp = $("#splash"); sp.hidden = false; $("#app").hidden = true;
