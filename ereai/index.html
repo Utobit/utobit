@@ -561,10 +561,34 @@ async function vUp(view) {
       bar.removeAttribute("value");
       try {
         let j;
-        if (CLOUD) {
-          // utobit.net: 4MB 조각으로 나눠 맡겨 두면 사무실 PC가 받아 나스에 넣음
+        let tk = null;
+        if (CLOUD) { try { tk = await api("/api/ticket"); } catch {} }
+        if (CLOUD && tk && tk.url) {
+          // 사무실 PC가 켜져 있음: PC 인터넷 주소로 8MB씩 바로 보내 나스에 이어 씀(몇 GB도 됨, 끊기면 받은 데부터 이어서)
+          const CH = 8 * 1024 * 1024;
+          const id = ("f" + f.size + "-" + f.lastModified + "-" + Array.from(f.name).reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36)).slice(0, 60);
+          const q = o => tk.url + "/api/bigupload?" + new URLSearchParams(Object.assign({ ticket: tk.ticket, id, project, name: f.name, size: String(f.size) }, o));
+          const call = async (url, opt) => { const r = await fetch(url, opt); let x = {}; try { x = await r.json(); } catch {} ; if (!r.ok || x.ok === false) { const e = new Error(x.error || ("오류 " + r.status)); e.received = x.received; e.status = r.status; throw e; } return x; };
+          let off = (await call(q({}), { headers:{ "X-Eray":"1" } })).received || 0, tries = 0;
+          bar.max = Math.max(1, f.size);
+          while (off < f.size || (f.size === 0 && !j)) {
+            bar.value = off;
+            status.textContent = `PC로 바로 올리는 중… ${Math.floor(off / 1048576)} / ${Math.ceil(f.size / 1048576)} MB`;
+            try {
+              j = await call(q({ offset: String(off) }), { method:"POST", headers:{ "X-Eray":"1", "Content-Type":"application/octet-stream" }, body: f.slice(off, off + CH) });
+              off = j.received; tries = 0;
+              if (j.done) break;
+            } catch (e) {
+              if (e.status === 401 || e.status === 400 || ++tries > 8) throw e;
+              await new Promise(r => setTimeout(r, 2000 * tries));
+              try { off = (await call(q({}), { headers:{ "X-Eray":"1" } })).received || 0; } catch {}
+            }
+          }
+          j = Object.assign({ size: f.size }, j);
+        } else if (CLOUD) {
+          // 사무실 PC가 꺼져 있음: 100MB까지는 utobit.net에 맡겨 두고 PC가 켜지면 나스로 들어감
           const CH = 4 * 1024 * 1024, total = Math.max(1, Math.ceil(f.size / CH));
-          if (total > 25) throw new Error("100MB까지 올릴 수 있습니다");
+          if (total > 25) throw new Error("사무실 PC가 꺼져 있어 100MB 넘는 파일은 지금 못 올립니다. PC가 켜진 뒤 올리세요.");
           const id = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
           bar.max = total; bar.value = 0;
           for (let part = 0; part < total; part++) {
@@ -578,7 +602,8 @@ async function vUp(view) {
             method:"POST", headers:{ "Content-Type":"application/octet-stream" }, body:f
           });
         }
-        status.textContent = `완료 · ${Math.round(j.size / 1024)} KB` + (CLOUD ? " · 나스 '폰에서 받은 파일'에 들어감" + (pcNote ? "(PC 켜지면)" : "") : "");
+        const kb = j.size / 1024, sz = kb >= 1048576 ? (kb / 1048576).toFixed(2) + " GB" : kb >= 1024 ? (kb / 1024).toFixed(1) + " MB" : Math.round(kb) + " KB";
+        status.textContent = `완료 · ${sz}` + (!CLOUD ? "" : (tk && tk.url) ? " · 나스 '폰에서 받은 파일'에 들어감" : " · PC가 켜지면 나스 '폰에서 받은 파일'에 들어감");
         bar.max = 1;
         bar.value = 1;
       } catch (error) {

@@ -3,7 +3,7 @@
 // - 폰은 허가된 기기(쿠키 토큰의 해시가 PC에서 허가된 목록에 있음)만 쓴다. 기기 허가는 PC 업무판에서 한다.
 // - PC 동기화 키는 PC에만 있고, 여기에는 그 해시만 둔다.
 import { getStore } from "@netlify/blobs";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 
 const SYNC_HASH = "ad5940146e2cecdc23bcc334608bac7e976b3220a42be4b9575f245fbbc3ccc1";
 const ONLINE_MS = 3 * 60 * 1000;        // PC가 3분 안에 올렸으면 '켜져 있음'
@@ -51,7 +51,8 @@ export default async (req) => {
         const known = new Set(list.map(d => d.hash));
         for (const k of await listKeys(st, "req/")) if (known.has(k.slice(4))) await st.delete(k);
       }
-      await st.setJSON("meta", { at: Date.now(), pc: str(o.pc, 40) });
+      if (o.ticketSecret) await st.set("ticketsecret", String(o.ticketSecret).slice(0, 200));
+      await st.setJSON("meta", { at: Date.now(), pc: str(o.pc, 40), live: /^https:\/\/[\w.-]+$/.test(o.live || "") ? o.live : "" });
       return J({ ok: true });
     }
     if (r === "sync/pull") {
@@ -148,6 +149,13 @@ export default async (req) => {
       for (const it of await queue(st)) if (it.type === "chat" && (!pr || it.project === pr)) sent.push({ time: it.at.replace("T", " ").slice(0, 19) + " (PC 켜지면 전달)", project: it.project, text: it.text });
       const replies = (c.replies || []).filter(x => !pr || x.project === pr);
       return J({ ok: true, sent: sent.slice(-40), replies: replies.slice(-40), pc: await pcInfo(st) });
+    }
+    if (r === "ticket") {
+      // 큰 파일은 사무실 PC로 바로(→ 나스). PC가 켜져 있을 때만 6시간짜리 표를 준다
+      const meta = (await st.get("meta", { type: "json" })) || {}, sec = await st.get("ticketsecret");
+      if (!meta.at || Date.now() - meta.at > ONLINE_MS || !meta.live || !sec) return J({ ok: true, url: "" });
+      const exp = Date.now() + 6 * 3600 * 1000, body = h + "." + exp;
+      return J({ ok: true, url: meta.live, ticket: body + "." + createHmac("sha256", sec).update(body, "utf8").digest("hex") });
     }
     if (r === "upload") {
       if (m !== "POST") return fail(405, "POST만");
