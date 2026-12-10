@@ -20,6 +20,7 @@
   --bottom:env(safe-area-inset-bottom, 0px);
 }* { box-sizing:border-box; }
 [hidden] { display:none !important; }
+html,body { overflow-x:hidden; }
 body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif; overflow-wrap:anywhere; -webkit-font-smoothing:antialiased; }
 button,input,textarea,select { font:inherit; }
 button,summary { cursor:pointer; }
@@ -45,7 +46,7 @@ nav button { flex:1; display:grid; place-items:center; gap:2px; min-height:58px;
 nav button.on { color:var(--blue-strong); font-weight:750; }
 nav button.on .nav-icon { background:var(--blue-soft); }
 .card { padding:18px; background:var(--paper); border:1px solid var(--line); border-radius:20px; box-shadow:var(--shadow); }
-.stack { display:grid; gap:12px; }
+.stack { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
 .section { margin:22px 0 10px; }
 .section:first-child { margin-top:0; }
 .row,.between { display:flex; align-items:center; gap:10px; }
@@ -110,9 +111,9 @@ body.with-nav .toast { bottom:calc(78px + var(--bottom)); }
 .cal-title { background:none; border:0; font-size:26px; font-weight:800; letter-spacing:-.04em; color:var(--ink); }
 .cal-title small { font-size:15px; font-weight:600; color:var(--muted); margin:0 2px; }
 .nav-btn { width:44px; height:44px; border-radius:14px; border:1px solid var(--line); background:var(--paper); font-size:24px; color:var(--blue-strong); line-height:1; }
-.dow { display:grid; grid-template-columns:repeat(7,1fr); text-align:center; font-size:12.5px; font-weight:700; color:var(--muted); padding:4px 0 6px; }
+.dow { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); text-align:center; font-size:12.5px; font-weight:700; color:var(--muted); padding:4px 0 6px; }
 .dow .sun { color:var(--danger); } .dow .sat { color:var(--sat); }
-.grid { display:grid; grid-template-columns:repeat(7,1fr); gap:3px; }
+.grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; }
 .cell { position:relative; min-height:74px; min-width:0; padding:5px 3px 4px; border:0; border-radius:12px; background:transparent; display:flex; flex-direction:column; align-items:stretch; gap:2px; text-align:left; overflow:hidden; }
 .cell .num { align-self:center; display:grid; place-items:center; width:26px; height:26px; border-radius:50%; font-size:14px; font-weight:700; color:var(--ink); }
 .cell.sun .num { color:var(--danger); } .cell.sat .num { color:var(--sat); }
@@ -136,7 +137,7 @@ body.with-nav .toast { bottom:calc(78px + var(--bottom)); }
 .fab { position:fixed; right:max(18px,env(safe-area-inset-right)); bottom:calc(84px + var(--bottom)); z-index:5; width:58px; height:58px; border-radius:20px; border:0;
   background:linear-gradient(135deg,#1683c9,#075c94); color:#fff; font-size:32px; font-weight:300; box-shadow:0 10px 24px #075c9455; }
 .sheet-back { position:fixed; inset:0; z-index:7; background:#0f2a4055; }
-.sheet { position:fixed; left:0; right:0; bottom:0; z-index:8; display:grid; gap:10px; max-width:680px; margin:auto; background:var(--paper);
+.sheet { position:fixed; left:0; right:0; bottom:0; z-index:8; display:grid; grid-template-columns:minmax(0,1fr); gap:10px; overflow-x:hidden; max-width:680px; margin:auto; background:var(--paper);
   border-radius:24px 24px 0 0; padding:10px 18px calc(18px + var(--bottom)); box-shadow:0 -10px 30px #0f2a4022; }
 .grab { width:44px; height:5px; border-radius:3px; background:var(--line); margin:2px auto 6px; }
 /* 날짜 팝업: 그날 일정 요약(사업·건) → 누르면 아래에 상세 + 연필(고치기) */
@@ -144,15 +145,21 @@ body.with-nav .toast { bottom:calc(78px + var(--bottom)); }
 .dp-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .dp-head h3 { margin:0; font-size:19px; } .dp-head h3.hol { color:var(--danger); } .dp-head h3.sat { color:var(--sat); }
 .dp-x { width:38px; height:38px; border:0; border-radius:12px; background:var(--soft); font-size:18px; color:var(--muted); }
-.dp-list { display:grid; gap:6px; }
+.dp-list { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; }
+.dp-back { justify-self:start; min-height:36px; padding:0 12px 0 6px; border:0; border-radius:10px; background:var(--soft); color:var(--blue-strong); font-weight:700; font-size:14.5px; }
+.dp-prj { flex:1; min-width:0; display:grid; }
+.dp-prj b { font-size:15.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dp-prj span { font-size:13px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dp-cnt { flex:none; font-size:13px; font-weight:700; color:var(--blue-strong); }
+.dp-arrow { flex:none; color:var(--muted); font-size:20px; }
 .dp-row { display:flex; align-items:center; gap:10px; width:100%; min-height:48px; padding:9px 12px; text-align:left; font:inherit; color:var(--ink);
   background:var(--paper); border:1px solid var(--line); border-left:5px solid var(--accent); border-radius:14px; }
 .dp-row b { flex:none; max-width:42%; font-size:13.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .dp-row .dp-t { flex:1; min-width:0; font-size:14.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .dp-row.on { background:var(--blue-soft); border-color:var(--blue); border-left-color:var(--accent); }
 .dp-row.dn .dp-t { text-decoration:line-through; color:var(--muted); }
-.dp-detail { padding:14px; border-radius:16px; background:var(--soft); display:grid; gap:8px; }
-.dp-detail dl { display:grid; grid-template-columns:4.2em 1fr; gap:4px 10px; margin:0; font-size:14.5px; }
+.dp-detail { padding:14px; border-radius:16px; background:var(--soft); display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
+.dp-detail dl { display:grid; grid-template-columns:4.2em minmax(0,1fr); gap:4px 10px; margin:0; font-size:14.5px; }
 .dp-detail dt { color:var(--muted); } .dp-detail dd { margin:0; }
 .dp-acts { display:flex; gap:8px; justify-content:flex-end; }
 .pen { display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:0 14px; border:0; border-radius:12px; background:var(--blue-strong); color:#fff; font-weight:700; }
@@ -512,7 +519,7 @@ async function vCal(view) {
   // 날짜 누르면 바로 그날 팝업(아래 목록도 그날로 바뀜)
   main.querySelectorAll(".cell").forEach(b => b.onclick = () => {
     const k = b.dataset.d;
-    S.sel = k; S.mode = "day"; S.popup = k;
+    S.sel = k; S.mode = "day"; S.popup = k; S.popupPrj = null;
     const d = new Date(k + "T00:00:00"); if (d.getMonth() !== m) S.month = new Date(d.getFullYear(), d.getMonth(), 1);
     show("cal", false);
   });
@@ -566,7 +573,7 @@ async function vCal(view) {
   };
   // ---- 날짜 팝업 ----
   const dp = $("#dp"), dpb = $("#dpb");
-  const closeDay = () => { dp.hidden = dpb.hidden = true; S.popup = ""; };
+  const closeDay = () => { dp.hidden = dpb.hidden = true; S.popup = ""; S.popupPrj = null; };
   dpb.onclick = closeDay;
   const detail = i => {
     const ds = dayDiff(i.end || i.date, t0);
@@ -576,30 +583,44 @@ async function vCal(view) {
     return `<div class="dp-detail"><dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>
       ${i.id ? `<div class="dp-acts"><button type="button" class="sm" id="dpd">${i.done ? "되돌림" : "완료"}</button><button type="button" class="pen" id="dpe">${PEN}고치기</button></div>` : '<p class="muted">반영된 뒤 고칠 수 있습니다.</p>'}</div>`;
   };
-  const openDay = (k, pick) => {
-    const list = on(k), d = new Date(k + "T00:00:00"), wd = d.getDay();
-    let sel = Number.isInteger(pick) ? pick : list.length === 1 ? 0 : -1;
+  // 1단계: 그날 사업 목록 → 2단계: 사업을 누르면 그 사업의 일정(1건이면 바로 자세히)
+  const openDay = (k, prjPick) => {
+    const all = on(k), d = new Date(k + "T00:00:00"), wd = d.getDay();
+    const prjs = [...new Set(all.map(i => i.project))];
+    let prj = prjPick && prjs.includes(prjPick) ? prjPick : null, sel = -1;
     const render = () => {
-      dp.innerHTML = `<div class="grab"></div>
-        <div class="dp-head"><h3 class="${(wd === 0 || hol[k]) ? "hol" : wd === 6 ? "sat" : ""}">${d.getMonth() + 1}월 ${d.getDate()}일 (${"일월화수목금토"[wd]})${hol[k] ? " · " + esc(hol[k]) : ""}${list.length ? ` <small class="muted">${list.length}건</small>` : ""}</h3>
-        <button type="button" class="dp-x" id="dpx" aria-label="닫기">✕</button></div>
-        ${list.length ? `<div class="dp-list">${list.map((i, n) => `<button type="button" class="dp-row ${n === sel ? "on" : ""} ${i.done ? "dn" : ""}" data-n="${n}" style="--accent:${color(i.project)}"><b>${esc(i.project)}</b><span class="dp-t">${esc(i.text)}</span>${i.kind ? `<span class="pill">${esc(i.kind)}</span>` : ""}</button>`).join("")}</div>`
-          : '<p class="muted" style="margin:4px 2px">이날 일정이 없습니다.</p>'}
-        ${sel >= 0 ? detail(list[sel]) : list.length > 1 ? '<p class="muted" style="margin:0 2px;font-size:14px">건을 누르면 자세히 보입니다.</p>' : ""}
-        <button type="button" class="dp-add" id="dpa">+ 추가하기</button>`;
+      const list = prj ? all.filter(i => i.project === prj) : [];
+      if (prj && list.length === 1) sel = 0;
+      const head = `<div class="grab"></div>
+        <div class="dp-head"><h3 class="${(wd === 0 || hol[k]) ? "hol" : wd === 6 ? "sat" : ""}">${d.getMonth() + 1}월 ${d.getDate()}일 (${"일월화수목금토"[wd]})${hol[k] ? " · " + esc(hol[k]) : ""}${all.length ? ` <small class="muted">${prjs.length}개 사업 · ${all.length}건</small>` : ""}</h3>
+        <button type="button" class="dp-x" id="dpx" aria-label="닫기">✕</button></div>`;
+      let body;
+      if (!all.length) body = '<p class="muted" style="margin:4px 2px">이날 일정이 없습니다.</p>';
+      else if (!prj) body = `<div class="dp-list">${prjs.map((p, n) => {
+          const its = all.filter(i => i.project === p), left = its.filter(i => !i.done).length;
+          return `<button type="button" class="dp-row" data-p="${n}" style="--accent:${color(p)}"><span class="dp-prj"><b>${esc(p)}</b><span>${esc(its[0].text)}${its.length > 1 ? " 외" : ""}</span></span><span class="dp-cnt">${its.length}건${left < its.length ? ` · 완료 ${its.length - left}` : ""}</span><span class="dp-arrow">›</span></button>`;
+        }).join("")}</div>`;
+      else body = `<button type="button" class="dp-back" id="dpbk">‹ 사업 목록</button>
+        <h3 style="margin:0 2px;font-size:17px;border-left:5px solid ${color(prj)};padding-left:9px">${esc(prj)}</h3>
+        ${list.length > 1 ? `<div class="dp-list">${list.map((i, n) => `<button type="button" class="dp-row ${n === sel ? "on" : ""} ${i.done ? "dn" : ""}" data-n="${n}" style="--accent:${color(i.project)}"><span class="dp-t">${esc(i.text)}</span>${i.kind ? `<span class="pill">${esc(i.kind)}</span>` : ""}</button>`).join("")}</div>` : ""}
+        ${sel >= 0 ? detail(list[sel]) : '<p class="muted" style="margin:0 2px;font-size:14px">건을 누르면 자세히 보입니다.</p>'}`;
+      dp.innerHTML = head + body + `<button type="button" class="dp-add" id="dpa">+ 추가하기</button>`;
+      dp.scrollTop = 0;
       $("#dpx").onclick = closeDay;
-      dp.querySelectorAll(".dp-row").forEach(b => b.onclick = () => { sel = +b.dataset.n === sel ? -1 : +b.dataset.n; render(); });
-      $("#dpa").onclick = () => { closeDay(); S.sel = k; open(true); $("#ad").value = k; };
+      dp.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { prj = prjs[+b.dataset.p]; sel = -1; render(); });
+      const bk = $("#dpbk"); if (bk) bk.onclick = () => { prj = null; sel = -1; render(); };
+      dp.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { sel = +b.dataset.n === sel ? -1 : +b.dataset.n; render(); });
+      $("#dpa").onclick = () => { closeDay(); S.sel = k; open(true); $("#ad").value = k; if (prj && [...prjSel.options].some(o => o.value === rawProject(all.find(i => i.project === prj)))) prjSel.value = rawProject(all.find(i => i.project === prj)); };
       if (sel >= 0) {
         const it = list[sel];
         const pe = $("#dpe"); if (pe) pe.onclick = () => { closeDay(); open(true, it); };
-        const dd = $("#dpd"); if (dd) dd.onclick = () => { let r; submit(dd, async () => { r = await post("/api/schedule/done", { id: it.id, owner: it.owner || "", project: rawProject(it) }); }, () => { if (done(r)) toast(done(r)); S.popup = k; show("cal", false); }); };
+        const dd = $("#dpd"); if (dd) dd.onclick = () => { let r; submit(dd, async () => { r = await post("/api/schedule/done", { id: it.id, owner: it.owner || "", project: rawProject(it) }); }, () => { if (done(r)) toast(done(r)); S.popup = k; S.popupPrj = prj; show("cal", false); }); };
       }
     };
     render();
     dp.hidden = dpb.hidden = false;
   };
-  if (S.popup) openDay(S.popup);
+  if (S.popup) openDay(S.popup, S.popupPrj);
 }
 async function vChat(view) {
   await loadProjects();
