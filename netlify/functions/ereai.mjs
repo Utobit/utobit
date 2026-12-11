@@ -21,6 +21,8 @@ const cookie = (req, n) => {
 };
 const newId = () => Date.now().toString(36).padStart(9, "0") + "-" + randomBytes(5).toString("hex");
 const str = (v, n) => String(v ?? "").trim().slice(0, n);
+// 일정에서 바꿀 수 있는 값만
+const pick = o => { const p = {}; for (const k of ["date", "end", "text", "kind", "project", "done"]) if (o[k] !== undefined && o[k] !== "" || (k === "end" && o[k] === "")) p[k] = o[k]; return p; };
 const store = () => getStore({ name: "ereai", consistency: "strong" });
 async function readJson(req) { try { return await req.json(); } catch { return {}; } }
 async function listKeys(st, prefix) { const { blobs } = await st.list({ prefix }); return blobs.map(b => b.key).sort(); }
@@ -69,9 +71,11 @@ export default async (req) => {
     }
     if (r === "sync/ack" && m === "POST") {
       const o = await readJson(req);
-      for (const k of (o.keys || [])) {
+      for (const e of (Array.isArray(o.items) ? o.items : (o.keys || []))) {
+        const k = typeof e === "string" ? e : e && e.key, rev = e && typeof e === "object" ? e.rev : "";
         if (typeof k !== "string" || !k.startsWith("q/")) continue;
         const v = await st.get(k, { type: "json" });
+        if (v && rev && v.rev && v.rev !== rev) continue;   // PC가 가져간 뒤 폰에서 또 고침 → 남겨 두고 다음에 다시
         if (v && v.type === "upload") for (const fk of await listKeys(st, "f/" + v.id + "/")) await st.delete(fk);
         await st.delete(k);
       }
@@ -114,33 +118,72 @@ export default async (req) => {
     if (r === "schedules") {
       const s = await snap("schedules"), q = await queue(st);
       const items = (s.items || []).map(x => ({ ...x }));
-      // 아직 PC가 안 가져간 변경을 화면에 미리 보여 줌
+      // 원본 두 곳(PC·utobit): 내 일정은 여기서 바로 확정해 보여 주고, PC가 켜지면 PC 원본에 들어감(나중에 바꾼 쪽 우선)
       const own = it => (s.owners || []).find(o => o.key === (it.owner || "")) || { who: "나" };
       for (const it of q) {
         const x = it.id ? items.find(y => y.id === it.id && (y.owner || "") === (it.owner || "")) : null;
+        if (it.type === "set" && x) {
+          if (it.deleted) x.deleted = true;
+          else Object.assign(x, pick(it.f || {}));
+        }
+        // 팀원 달력 요청(그 사람 PC가 반영)
         if (it.type === "done" && x) { x.done = !x.done; x.waiting = true; }
         if (it.type === "delete" && x) { x.deleted = true; }
         if (it.type === "edit" && x) Object.assign(x, { date: it.date, end: it.end, text: it.text, kind: it.kind, waiting: true });
-        if (it.type === "schedule") items.push({ id: "", owner: it.owner || "", date: it.date, end: it.end, project: it.owner ? own(it).who + "·" + it.project : it.project, text: it.text, kind: it.kind, done: false, basis: "폰에서 넣음(PC 켜지면 반영)", mine: !it.owner, waiting: true });
+        if (it.type === "schedule") {
+          const mine = !it.owner;
+          items.push({ id: mine ? it.nid || "" : "", owner: it.owner || "", date: it.date, end: it.end, project: it.owner ? own(it).who + "·" + it.project : it.project, rawProject: it.project, text: it.text, kind: it.kind, done: !!it.done, basis: mine ? "폰에서 넣음" : "폰에서 넣음(그 사람 PC가 켜지면 반영)", mine, waiting: !mine });
+        }
       }
       return J({ ...s, ok: true, items: items.filter(x => !x.deleted), pc: await pcInfo(st) });
     }
-    if (r === "schedule" || r === "schedule/edit") {
+    if (r === "schedule" || r === "schedule/edit" || r === "schedule/done" || r === "schedule/delete") {
       if (m !== "POST") return fail(405, "POST만");
-      const o = await readJson(req), date = str(o.date, 10), end = str(o.end, 10), text = str(o.text, 200);
-      if (!DATE.test(date)) return fail(400, "날짜는 yyyy-MM-dd 형식이어야 합니다");
-      if (end && (!DATE.test(end) || end <= date)) return fail(400, "끝 날짜가 잘못되었습니다");
-      if (!text) return fail(400, "일정 내용이 비었습니다");
-      if (r === "schedule/edit" && !str(o.id, 20)) return fail(400, "id가 없습니다");
-      await st.setJSON("q/" + newId(), { type: r === "schedule" ? "schedule" : "edit", id: str(o.id, 20), owner: str(o.owner, 80), project: str(o.project, 60), date, end, text, kind: str(o.kind, 20), dev: dev.name, at: new Date().toISOString() });
-      return J({ ok: true, queued: true });
-    }
-    if (r === "schedule/done" || r === "schedule/delete") {
-      if (m !== "POST") return fail(405, "POST만");
-      const o = await readJson(req), id = str(o.id, 20);
-      if (!id) return fail(400, "id가 없습니다");
-      await st.setJSON("q/" + newId(), { type: r.slice(9), id, owner: str(o.owner, 80), project: str(o.project, 60), dev: dev.name, at: new Date().toISOString() });
-      return J({ ok: true, queued: true });
+      const o = await readJson(req), owner = str(o.owner, 80), id = str(o.id, 20), at = new Date().toISOString();
+      const isSet = r === "schedule" || r === "schedule/edit";
+      let date = "", end = "", text = "";
+      if (isSet) {
+        date = str(o.date, 10); end = str(o.end, 10); text = str(o.text, 200);
+        if (!DATE.test(date)) return fail(400, "날짜는 yyyy-MM-dd 형식이어야 합니다");
+        if (end && (!DATE.test(end) || end <= date)) return fail(400, "끝 날짜가 잘못되었습니다");
+        if (!text) return fail(400, "일정 내용이 비었습니다");
+      }
+      if (r !== "schedule" && !id) return fail(400, "id가 없습니다");
+      const fields = { date, end, text, kind: str(o.kind, 20) }; if (str(o.project, 60)) fields.project = str(o.project, 60);
+      // 팀원 달력: 예전처럼 요청을 남김(그 사람 PC가 켜지면 반영)
+      if (owner) {
+        const type = r === "schedule" ? "schedule" : r.slice(9);
+        await st.setJSON("q/" + newId(), { type, id, owner, ...fields, dev: dev.name, at, rev: newId() });
+        return J({ ok: true, queued: true });
+      }
+      // 내 일정 — 새로 넣기
+      if (r === "schedule") {
+        await st.setJSON("q/" + newId(), { type: "schedule", nid: "n" + randomBytes(6).toString("hex"), owner: "", ...fields, done: false, dev: dev.name, at, rev: newId() });
+        return J({ ok: true });
+      }
+      const q = await queue(st);
+      // 폰에서 넣고 PC에 아직 안 들어간 일정: 그 넣기 요청 자체를 고침
+      if (id.startsWith("n")) {
+        const a = q.find(x => x.type === "schedule" && x.nid === id);
+        if (!a) return fail(409, "그 일정이 이미 PC에 들어갔습니다. 새로고침하세요.");
+        const { key, ...v } = a;
+        if (r === "schedule/delete") { await st.delete(key); return J({ ok: true }); }
+        if (r === "schedule/done") v.done = !v.done; else Object.assign(v, fields);
+        await st.setJSON(key, { ...v, dev: dev.name, at, rev: newId() });
+        return J({ ok: true });
+      }
+      // PC 원본에 있는 일정: 그 일정의 바뀐 값 하나로 모아 둠(여러 번 고쳐도 마지막 값)
+      const s = (await st.get("snap/schedules", { type: "json" })) || {};
+      const base = (s.items || []).find(y => y.id === id && !y.owner);
+      if (!base) return fail(409, "그 일정을 찾지 못했습니다(그사이 PC에서 바뀜). 새로고침하세요.");
+      const prev = q.find(x => x.type === "set" && x.id === id);
+      const key = prev ? prev.key : "q/" + newId();
+      const f = { ...(prev ? prev.f : {}) };
+      const cur = { ...pick(base), ...f };
+      if (r === "schedule/edit") Object.assign(f, fields);
+      if (r === "schedule/done") f.done = !cur.done;
+      await st.setJSON(key, { type: "set", id, base: pick(base), f, deleted: r === "schedule/delete", dev: dev.name, at, rev: newId() });
+      return J({ ok: true });
     }
     if (r === "chat") {
       if (m === "POST") {
