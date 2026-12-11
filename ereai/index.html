@@ -56,6 +56,10 @@ nav button.on .nav-icon { background:var(--blue-soft); }
 .go { display:block; width:100%; border:1px solid transparent; background:#0067a0; color:#fff; }
 .sm { background:var(--soft); border:1px solid var(--line); color:var(--blue-strong); }
 .field { display:grid; gap:5px; font-size:14px; font-weight:650; }
+.sug-wrap { position:relative; }
+.sug { position:absolute; z-index:8; left:0; right:0; top:100%; margin-top:4px; max-height:260px; overflow:auto; background:var(--paper); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow); }
+.sug button { display:block; width:100%; text-align:left; padding:12px 14px; background:none; border:0; border-top:1px solid var(--line); font-size:16px; font-weight:600; color:var(--ink); }
+.sug button:first-child { border-top:0; } .sug button:active { background:var(--blue-soft); }
 input:not([type=checkbox]),textarea,select { width:100%; min-width:0; min-height:44px; padding:9px 11px; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:11px; font-size:16px; }
 textarea { resize:vertical; }
 input[type=checkbox] { width:20px; height:20px; accent-color:var(--blue); }
@@ -192,7 +196,9 @@ nav { background:#ffffffee; backdrop-filter:saturate(1.4) blur(10px); }
 .more-grid button { min-height:120px; display:grid; place-items:center; gap:8px; border:1px solid var(--line); border-radius:20px; background:var(--paper); box-shadow:var(--shadow); font-weight:750; color:var(--blue-strong); }
 .more-grid svg { width:34px; height:34px; }
 @media (prefers-reduced-motion:reduce) { .spinner { animation:none; } }
-</style>
+#ptr { position:fixed; left:50%; top:-48px; z-index:50; transform:translate(-50%,0); display:flex; align-items:center; gap:8px; padding:9px 16px; border-radius:20px; background:var(--paper); border:1px solid var(--line); box-shadow:var(--shadow); font-size:14px; color:var(--ink); opacity:0; transition:opacity .15s; pointer-events:none; }
+#ptr.on { opacity:1; top:6px; } #ptr .spinner { display:none; } #ptr.busy .spinner { display:inline-block; }
+html, body { overscroll-behavior-y: contain; }</style>
 </head>
 <body>
 <section id="install" class="install" hidden>
@@ -288,7 +294,7 @@ window.addEventListener("pageshow", e => { if (e.persisted) checkUpdate(); });
 setInterval(checkUpdate, 5 * 60 * 1000);
 
 let pcNote = "";
-const api = async (url, opt = {}) => {
+const apiRaw = async (url, opt = {}) => {
   if (!installed()) throw new Error("바탕화면의 업무판 아이콘으로 여세요.");
   opt.headers = Object.assign({ "X-Eray": "1" }, opt.headers || {});
   const r = await fetch(apiUrl(url), opt);
@@ -297,6 +303,40 @@ const api = async (url, opt = {}) => {
   if (!r.ok || j.ok === false) throw new Error(j.error || ("오류 " + r.status));
   return j;
 };
+// 미리 받기: 첫 화면(터치)에서 자료를 받아 두고, 화면을 옮길 때는 받아 둔 것을 바로 씀.
+// 폰에 저장하지 않고 앱을 연 동안 메모리에만 둠. 바꾸는 요청(POST)을 하면 비우고, 위에서 아래로 당기면 새로고침.
+const CACHE = new Map();
+const CACHEABLE = /^\/api\/(me|status|schedules|folders)$/;
+const api = (url, opt = {}) => {
+  const get = !opt.method || opt.method === "GET";
+  if (!get) return apiRaw(url, opt).then(j => { CACHE.clear(); S.projects = []; return j; });
+  if (!CACHEABLE.test(url)) return apiRaw(url, opt);
+  if (!CACHE.has(url)) { const p = apiRaw(url, opt); CACHE.set(url, p); p.catch(() => { if (CACHE.get(url) === p) CACHE.delete(url); }); }
+  return CACHE.get(url);
+};
+const prefetch = () => ["/api/me", "/api/schedules", "/api/status", "/api/folders"].forEach(u => api(u).catch(() => {}));
+function refresh() { CACHE.clear(); S.projects = []; prefetch(); boot(); }
+// 위에서 아래로 당겨 새로고침(화면 맨 위에서만, 일정 넣기 창이 열려 있으면 안 함)
+(() => {
+  const ind = document.createElement("div"); ind.id = "ptr"; ind.innerHTML = '<span class="spinner" aria-hidden="true"></span><b>당겨서 새로고침</b>'; document.body.appendChild(ind);
+  let y0 = null, dy = 0;
+  const open = () => [...document.querySelectorAll("form.sheet")].some(f => !f.hidden) || !$("#splash").hidden || $("#app").hidden;
+  addEventListener("touchstart", e => { y0 = (scrollY <= 0 && !open() && e.touches.length === 1) ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+  addEventListener("touchmove", e => {
+    if (y0 === null) return; dy = e.touches[0].clientY - y0;
+    if (dy <= 0 || scrollY > 0) { ind.classList.remove("on"); ind.style.transform = ""; return; }
+    const d = Math.min(90, dy * 0.5); ind.classList.add("on"); ind.style.transform = `translate(-50%, ${d}px)`;
+    ind.querySelector("b").textContent = dy > 140 ? "놓으면 새로고침" : "당겨서 새로고침";
+  }, { passive: true });
+  addEventListener("touchend", () => {
+    if (y0 !== null && dy > 140 && scrollY <= 0) { ind.classList.add("busy"); ind.querySelector("b").textContent = "새로고침…"; refresh(); setTimeout(() => { ind.classList.remove("on", "busy"); ind.style.transform = ""; }, 900); }
+    else { ind.classList.remove("on"); ind.style.transform = ""; }
+    y0 = null; dy = 0;
+  });
+})();
+// 10분 넘게 다른 앱에 있다가 돌아오면 자료를 새로 받음
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => { if (document.hidden) hiddenAt = Date.now(); else if (hiddenAt && Date.now() - hiddenAt > 10 * 60 * 1000 && entered) { hiddenAt = 0; const tab = S.tab; CACHE.clear(); S.projects = []; prefetch(); show(tab, false); } });
 const post = (url, body) => api(url, { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(body) });
 const S = { sel:"", mode:"", tab:"cal", projects:[], team:true, month:null, chatPrj:"", view:0 };
 const dateKey = d => [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-");
@@ -345,7 +385,7 @@ async function boot() {
   if (me.status === "none") return showRequest();
   if (me.status === "pending") {
     main.innerHTML = '<div class="card stack"><h2>허가 기다리는 중</h2><p>PC 업무판의 트레이 메뉴에서 <b>폰으로 보기(웹)</b>를 열고 <b>' + esc(me.name) + '</b> 기기를 허가하세요.</p><button class="go" id="check">다시 확인</button></div>';
-    $("#check").onclick = boot;
+    $("#check").onclick = refresh;
     return;
   }
   if (me.status !== "active") {
@@ -521,7 +561,7 @@ async function vCal(view) {
       <label class="field">누구 달력<select id="ao">${S.owners.map(o => `<option value="${esc(o.key)}">${esc(o.who)}</option>`).join("")}</select></label>
       <div class="row"><label class="field">날짜<input type="date" id="ad" value="${S.sel}"></label>
       <label class="field">끝날짜 (선택)<input type="date" id="ae"></label></div>
-      <label class="field">사업<select id="ap"></select></label>
+      <div class="field sug-wrap">사업<input id="ap" autocomplete="off" placeholder="입력하면 아래에 사업 목록 (예: 제천) · 비우면 개인"><div class="sug" id="apl" hidden></div></div>
       <label class="field">내용<input id="at" placeholder="예) 원주시 협의 회의"></label>
       <label class="field">구분 (선택)<input id="ak" placeholder="확정, 예정, 회의 등"></label>
       <p class="muted" id="an" hidden>다른 사람 달력은 그 사람 PC 업무판이 켜지면 반영됩니다.</p>
@@ -549,13 +589,28 @@ async function vCal(view) {
   });
   const sheet = $("#add"), back = $("#sb"), ownerSel = $("#ao"), prjSel = $("#ap");
   let editing = null;
+  // 사업: 직접 입력이 기본. 치는 대로 아래에 그 사람 사업 목록(이름 일부로 찾음, 띄어쓰기 무시)
+  const sugBox = $("#apl"); let prjList = [];
+  const norm = s => String(s || "").replace(/\s/g, "").toLowerCase();
+  const hideSug = () => { sugBox.hidden = true; sugBox.innerHTML = ""; };
+  const showSug = () => {
+    const q = norm(prjSel.value);
+    const hits = q ? prjList.filter(p => norm(p).includes(q) && p !== prjSel.value.trim()) : [];
+    if (!hits.length) { hideSug(); return; }
+    sugBox.innerHTML = hits.slice(0, 8).map(p => `<button type="button" data-p="${esc(p)}">${esc(p)}</button>`).join("");
+    sugBox.hidden = false;
+    sugBox.querySelectorAll("[data-p]").forEach(b => b.onpointerdown = e => { e.preventDefault(); prjSel.value = b.dataset.p; hideSug(); $("#at").focus(); });
+  };
+  prjSel.oninput = showSug;
+  prjSel.onblur = () => setTimeout(hideSug, 150);
+  prjSel.onkeydown = e => { if (e.key === "Enter" && !sugBox.hidden) { e.preventDefault(); const b = sugBox.querySelector("[data-p]"); if (b) { prjSel.value = b.dataset.p; hideSug(); $("#at").focus(); } } };
   const fillProjects = (selected) => {
     const o = S.owners.find(x => x.key === ownerSel.value) || S.owners[0];
-    const list = [...new Set([...(o.projects || []), ...(o.key ? [] : ["개인"]), ...(selected ? [selected] : [])])];
-    prjSel.innerHTML = list.map(p => `<option value="${esc(p)}"${p === selected ? " selected" : ""}>${esc(p)}</option>`).join("");
+    prjList = [...new Set([...(o.projects || []), ...(o.key ? [] : ["개인"])])];
+    prjSel.value = selected || ""; hideSug();
     $("#an").hidden = !ownerSel.value;
   };
-  ownerSel.onchange = () => fillProjects();
+  ownerSel.onchange = () => fillProjects(prjSel.value.trim());
   const open = (v, it) => {
     sheet.hidden = back.hidden = !v; if (!v) return;
     editing = it || null;
@@ -582,7 +637,7 @@ async function vCal(view) {
   };
   sheet.onsubmit = e => {
     e.preventDefault();
-    const body = { owner: ownerSel.value, date: $("#ad").value, end: $("#ae").value, project: prjSel.value, text: $("#at").value, kind: $("#ak").value };
+    const body = { owner: ownerSel.value, date: $("#ad").value, end: $("#ae").value, project: prjSel.value.trim() || "개인", text: $("#at").value, kind: $("#ak").value };
     const it = editing; let r;
     if (it) Object.assign(body, { id: it.id, owner: it.owner || "" });
     submit($("#as"), async () => { r = await post(it ? "/api/schedule/edit" : "/api/schedule", body); },
@@ -627,7 +682,7 @@ async function vCal(view) {
       dp.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { prj = prjs[+b.dataset.p]; sel = -1; render(); });
       const bk = $("#dpbk"); if (bk) bk.onclick = () => { prj = null; sel = -1; render(); };
       dp.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { sel = +b.dataset.n === sel ? -1 : +b.dataset.n; render(); });
-      $("#dpa").onclick = () => { closeDay(); S.sel = k; open(true); $("#ad").value = k; if (prj && [...prjSel.options].some(o => o.value === rawProject(all.find(i => i.project === prj)))) prjSel.value = rawProject(all.find(i => i.project === prj)); };
+      $("#dpa").onclick = () => { closeDay(); S.sel = k; open(true); $("#ad").value = k; if (prj) prjSel.value = rawProject(all.find(i => i.project === prj)); };
       if (sel >= 0) {
         const it = list[sel];
         const pe = $("#dpe"); if (pe) pe.onclick = () => { closeDay(); open(true, it); };
@@ -830,7 +885,7 @@ function openMode() {
     if (!entered) {
       // 한 번 터치해야 들어감(바로 업무 화면이 뜨지 않게). 그동안 서버 연결은 미리 깨워 둠
       const sp = $("#splash"); sp.hidden = false; $("#app").hidden = true;
-      fetch(apiUrl("/api/me"), { headers:{ "X-Eray":"1" } }).catch(() => {});
+      prefetch();   // 터치하기 전에 자료를 미리 받아 둠
       const go = () => { if (entered) return; entered = true; sp.hidden = true; $("#app").hidden = false; boot(); };
       sp.onclick = go; sp.onkeydown = e => { if (e.key === "Enter" || e.key === " ") go(); };
       return;
