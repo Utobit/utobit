@@ -54,6 +54,7 @@ export default async (req) => {
         for (const k of await listKeys(st, "req/")) if (known.has(k.slice(4))) await st.delete(k);
       }
       if (o.ticketSecret) await st.set("ticketsecret", String(o.ticketSecret).slice(0, 200));
+      if (o.nas && /^https:\/\/[\w.-]+(:\d+)?$/.test(o.nas.url || "") && o.nas.secret) await st.setJSON("nas", { url: o.nas.url, secret: String(o.nas.secret).slice(0, 200) });
       await st.setJSON("meta", { at: Date.now(), pc: str(o.pc, 40), live: /^https:\/\/[\w.-]+$/.test(o.live || "") ? o.live : "" });
       return J({ ok: true });
     }
@@ -200,25 +201,12 @@ export default async (req) => {
       return J({ ok: true, sent: sent.slice(-40), replies: replies.slice(-40), pc: await pcInfo(st) });
     }
     if (r === "ticket") {
-      // 큰 파일은 사무실 PC로 바로(→ 나스). PC가 켜져 있을 때만 6시간짜리 표를 준다
-      const meta = (await st.get("meta", { type: "json" })) || {}, sec = await st.get("ticketsecret");
-      if (!meta.at || Date.now() - meta.at > ONLINE_MS || !meta.live || !sec) return J({ ok: true, url: "" });
+      // 파일은 나스(NEWNAS)로만 바로 올림. utobit은 허가된 폰에 6시간짜리 표만 준다(나스 서버가 같은 비밀로 확인)
+      const nas = (await st.get("nas", { type: "json" })) || {};
+      if (!nas.url || !nas.secret) return J({ ok: true, url: "" });
       const exp = Date.now() + 6 * 3600 * 1000, body = h + "." + exp;
-      return J({ ok: true, url: meta.live, ticket: body + "." + createHmac("sha256", sec).update(body, "utf8").digest("hex") });
+      return J({ ok: true, url: nas.url, ticket: body + "." + createHmac("sha256", nas.secret).update(body, "utf8").digest("hex") });
     }
-    if (r === "upload") {
-      if (m !== "POST") return fail(405, "POST만");
-      const p = url.searchParams, name = str(p.get("name"), 120), id = str(p.get("id"), 40);
-      const part = parseInt(p.get("part") || "0", 10), total = parseInt(p.get("total") || "1", 10), size = parseInt(p.get("size") || "0", 10);
-      if (!name || !/^[\w-]{8,40}$/.test(id)) return fail(400, "잘못된 요청");
-      if (BAD_EXT.test(name)) return fail(400, "실행 파일은 올릴 수 없습니다");
-      if (!(total >= 1 && total <= PARTS_MAX && part >= 0 && part < total)) return fail(413, "너무 큽니다(최대 100MB)");
-      const b = await req.arrayBuffer();
-      if (b.byteLength > CHUNK_MAX) return fail(413, "조각이 너무 큽니다");
-      await st.set(`f/${id}/${String(part).padStart(3, "0")}`, b);
-      if (part === total - 1) await st.setJSON("q/" + newId(), { type: "upload", id, project: str(p.get("project"), 60), name, total, size, dev: dev.name, at: new Date().toISOString() });
-      return J({ ok: true, size, part, total });
-    }
-  } catch (e) { return fail(e.code || 500, e.message); }
+    if (r === "upload") return fail(410, "utobit은 파일을 받지 않습니다. 나스로 올리세요.");  } catch (e) { return fail(e.code || 500, e.message); }
   return fail(404, "없는 주소");
 };
