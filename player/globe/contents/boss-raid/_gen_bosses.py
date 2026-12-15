@@ -102,6 +102,22 @@ fw.update({
 })
 ph = bosses[1]
 ph.update({'face': 'img/ruby-phoenix_face.png', 'concept': 'img/ruby-phoenix_concept.jpg'})   # 얼굴 = 게임 보스레이드 탭 홍옥새 칸 그림
+# 1215 홍옥새 = 1.0.2.27(12-14 게시)로 개방 — '준비중' 을 떼고 게임 캠프 게시판이 보여 주는 것만 싣는다:
+#  단계 레벨(PHX_STAGES) · 단계별 승리 보상(PHX_REWARD — 게임과 같은 fwb.reward 줄) · 드랍(BOSS_DROPS MON_RUBY_PHOENIX).
+#  배율·패턴은 게임 안에도 보스 정보 창이 없어(FrostWolfCampBoardView — 홍옥새는 숨김) 싣지 않는다.
+pstages = eval(re.search(r'^PHX_STAGES\s*=\s*(\{[^}]*\})', sv, re.M).group(1))
+preward = eval(re.search(r'^PHX_REWARD\s*=\s*(\{[^}]*\})', sv, re.M).group(1))
+pdrops = eval(re.search(r'"MON_RUBY_PHOENIX":\s*(\[.*?\]),\n', sv, re.S).group(1))
+def picon(i):                                       # 도감 아이콘(../../items)에 없는 재료는 이 폴더 img/ 것
+    return ('../../items/%s.png' if os.path.exists(os.path.join(HERE, '..', '..', 'items', i + '.png')) else 'img/%s.png') % i
+ph.update({
+    'open': True,
+    'stageLabel': fw['stageLabel'],
+    'rewardLine': L('fwb.reward'),
+    'stages': [{'lv': pstages[s], 'exp': preward[s][0], 'gold': preward[s][1], 'crystal': preward[s][2]} for s in sorted(pstages)],
+    'daily': daily,
+    'drops': [{'icon': picon(d['id']), 'name': L('item.name.' + d['id']), 'pct': ('%g' % (d['prob'] * 100))} for d in pdrops],
+})
 
 out = {'langs': LANGS, 'labels': dict(LABELS, soon=L('bossraid.fw.soon')), 'bosses': bosses}
 with io.open(os.path.join(HERE, 'bosses.js'), 'w', encoding='utf-8', newline='\n') as f:
