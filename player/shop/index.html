@@ -3,257 +3,108 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>크리스탈 충전 | Player : Final Raid</title>
+  <title>Player : Final Raid</title>
   <meta name="robots" content="noindex, nofollow">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
-  <script src="https://js.tosspayments.com/v2/standard"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: "Noto Sans KR", sans-serif; background: #f9fafb; color: #111827; }
     nav { position: sticky; top: 0; z-index: 50; background: #fff; border-bottom: 1px solid #f3f4f6; padding: 0 16px; height: 56px; display: flex; align-items: center; gap: 12px; }
     nav a.brand { font-size: 1rem; font-weight: 900; color: #111827; text-decoration: none; letter-spacing: -0.03em; }
-    nav .crumb { font-size: 0.85rem; color: #9ca3af; white-space: nowrap; }
-    main { max-width: 640px; margin: 0 auto; padding: 32px 16px 64px; }
-    h1 { font-size: 1.4rem; font-weight: 900; margin-bottom: 6px; }
-    .sub { font-size: 0.85rem; color: #6b7280; margin-bottom: 24px; line-height: 1.6; }
-    .step { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 18px 16px; margin-bottom: 16px; }
-    .step h2 { font-size: 0.95rem; font-weight: 700; margin-bottom: 12px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
-    .prod { border: 1.5px solid #e5e7eb; border-radius: 10px; padding: 12px; cursor: pointer; background: #fff; text-align: left; font: inherit; color: inherit; }
-    .prod:hover { border-color: #93c5fd; }
-    .prod.sel { border-color: #2563eb; background: #eff6ff; }
-    .prod .nm { font-size: 0.9rem; font-weight: 700; word-break: keep-all; }
-    .prod .pr { font-size: 0.85rem; color: #374151; margin-top: 4px; }
-    .prod .bn { font-size: 0.78rem; color: #2563eb; margin-top: 4px; font-weight: 500; }
-    .acct { display: flex; gap: 8px; flex-wrap: wrap; }
-    .acct input { flex: 1 1 200px; border: 1px solid #d1d5db; border-radius: 8px; padding: 10px 12px; font: inherit; }
-    .btn { display: block; width: 100%; border: 0; border-radius: 10px; padding: 14px; font: inherit; font-weight: 700; font-size: 1rem; background: #2563eb; color: #fff; cursor: pointer; }
-    .btn:disabled { background: #9ca3af; cursor: default; }
-    .btn.sm { display: inline-block; width: auto; padding: 10px 16px; font-size: 0.9rem; }
-    .who { font-size: 0.9rem; margin-top: 10px; line-height: 1.6; }
-    .msg { font-size: 0.88rem; line-height: 1.7; padding: 12px 14px; border-radius: 10px; margin-bottom: 16px; }
-    .msg.ok { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
-    .msg.err { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
-    .msg.info { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
-    .sum { font-size: 0.9rem; line-height: 1.8; margin-bottom: 12px; }
-    .sum b { font-weight: 700; }
-    .hidden { display: none; }
-    .policy { font-size: 0.78rem; color: #6b7280; line-height: 1.8; margin-top: 24px; }
-    .policy a { color: #2563eb; }
-    .use p, .pol li { font-size: 0.85rem; line-height: 1.8; color: #374151; word-break: keep-all; }
-    .use ul, .pol { padding-left: 1.2rem; margin: 6px 0 10px; }
-    .use li { font-size: 0.85rem; line-height: 1.8; color: #374151; }
-    .use a { color: #2563eb; }
-    .prod.off { cursor: default; }
-    .cf { display: flex; gap: 8px; align-items: flex-start; font-size: 0.9rem; line-height: 1.6; background: #fff7ed; border: 1px solid #fdba74; border-radius: 10px; padding: 12px; margin-bottom: 12px; cursor: pointer; }
-    .cf input { margin-top: 4px; width: 18px; height: 18px; flex: none; }
+    nav .crumb { font-size: 0.85rem; color: #9ca3af; white-space: nowrap; flex: 1; }
+    nav select { font: inherit; font-size: 0.82rem; color: #374151; background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; padding: 5px 8px; max-width: 150px; }
+    main { max-width: 640px; margin: 0 auto; padding: 48px 16px 64px; }
+    .box { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 28px 20px; text-align: center; }
+    h1 { font-size: 1.3rem; font-weight: 900; margin-bottom: 12px; word-break: keep-all; }
+    .box p { font-size: 0.95rem; color: #374151; line-height: 1.8; word-break: keep-all; }
+    .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
+    .btn { display: inline-block; border-radius: 10px; padding: 12px 18px; font-weight: 700; font-size: 0.92rem; background: #2563eb; color: #fff; text-decoration: none; }
+    .btn.ghost { background: #fff; color: #374151; border: 1px solid #d1d5db; }
     footer { border-top: 1px solid #e5e7eb; padding: 20px 16px; text-align: center; font-size: 0.75rem; color: #9ca3af; line-height: 1.8; word-break: keep-all; }
   </style>
 </head>
 <body>
 <nav>
   <a class="brand" href="/">UTOBIT</a>
-  <span class="crumb">/ Player : Final Raid / 크리스탈 충전</span>
+  <span class="crumb">/ Player : Final Raid</span>
+  <select id="lang" aria-label="Language"></select>
 </nav>
 <main>
-  <h1>크리스탈 충전</h1>
-  <p class="sub">웹에서 결제하면 결제 금액의 10%만큼 크리스탈을 더 드립니다. 상품별 첫 결제 1+1은 앱 결제와 합쳐 상품마다 한 번씩입니다. 결제가 끝나면 게임 계정에 바로 들어갑니다.</p>
-
-  <div id="banner"></div>
-
-  <section class="step" id="stepAccount">
-    <h2>1. 받을 게임 계정</h2>
-    <div id="acctBox"></div>
-  </section>
-
-  <section class="step" id="stepProduct">
-    <h2>2. 상품 선택</h2>
-    <div class="grid" id="products">불러오는 중…</div>
-  </section>
-
-  <section class="step hidden" id="stepPay">
-    <h2>3. 결제</h2>
-    <div class="sum" id="summary"></div>
-    <label class="cf"><input type="checkbox" id="acctOk"> <span id="acctOkText"></span></label>
-    <div id="payment-method"></div>
-    <div id="agreement"></div>
-    <button class="btn" id="payBtn" disabled>결제하기</button>
-  </section>
-
-  <section class="step hidden" id="stepResult">
-    <h2>결제 결과</h2>
-    <div id="result"></div>
-    <button class="btn sm" onclick="location.href=location.pathname + (TEST ? '?test=1' : '')">처음으로</button>
-  </section>
-
-  <section class="step" id="stepUse">
-    <h2>충전한 크리스탈은 어디에 쓰나요?</h2>
-    <div class="use">
-      <p><b>충전 경로</b> — 이 페이지에서 게임 닉네임으로 계정을 찾고 상품을 고른 뒤 결제하면, 크리스탈이 그 게임 계정에 바로 들어갑니다.</p>
-      <p><b>사용 경로</b> — 게임 앱 「Player : Final Raid」를 열고 아래 화면에서 크리스탈을 사용합니다.</p>
-      <ul>
-        <li>시스템상점: 앰플(전투 버프)·회복 물약·스킬 선택권·스탯 초기화권·시간의 파편 등 게임 아이템 구매</li>
-        <li>에이전트 고용: 전투를 돕는 동료(에이전트) 고용</li>
-        <li>길드: 길드 창설</li>
-      </ul>
-      <p>크리스탈은 게임 안에서만 쓸 수 있으며 현금으로 바꾸거나 다른 계정에 넘길 수 없습니다.</p>
-      <p>앱 내려받기: <a href="https://play.google.com/store/apps/details?id=com.utobit.playerfinalraid" target="_blank" rel="noopener">Google Play</a></p>
+  <div class="box">
+    <h1 id="t">웹 결제는 제공하지 않습니다</h1>
+    <p id="b">유료 상품은 게임 안 상점에서 구매해 주세요. 결제는 Google Play 또는 App Store 인앱 결제로만 진행됩니다.</p>
+    <div class="row">
+      <a class="btn" id="home" href="/player/">Player : Final Raid</a>
+      <a class="btn ghost" id="refund" href="/player/refund/">청약철회 및 환불정책</a>
     </div>
-  </section>
-
-  <section class="step" id="stepPolicy">
-    <h2>유의사항 및 환불정책</h2>
-    <ul class="pol">
-      <li>1회 결제 금액은 최대 100,000원입니다.</li>
-      <li>충전된 크리스탈의 이용기간과 환불가능기간은 결제시점으로부터 1년 이내로 제한됩니다.</li>
-      <li>모든 상품은 결제 즉시 게임 계정에 지급되며(배송 없음), 서비스 제공기간은 결제시점부터 최대 1년입니다. 회원권 '시스템의 큰손'·헌터 패스·패키지 상품의 효과도 웹 결제분은 1년 기준이며, '성좌와의 계약'은 30일입니다.</li>
-      <li>결제한 날부터 7일 이내이고 충전된 크리스탈을 사용하지 않았다면 청약철회(전액 환불)를 요청할 수 있습니다. 일부를 사용한 경우 사용하지 않은 분량에 한해 환불 여부를 확인해 안내합니다.</li>
-      <li>환불은 결제한 수단(카드·간편결제)으로만 진행합니다.</li>
-      <li>충전된 크리스탈은 다른 이용자에게 양도할 수 없습니다.</li>
-      <li>환불 신청: 이메일 <a href="mailto:clus0109@gmail.com">clus0109@gmail.com</a> (주문번호·결제일시·게임 닉네임·사유를 적어 주세요). 3영업일 이내에 확인해 안내합니다.</li>
-    </ul>
-    <p class="policy">자세한 내용은 <a href="/player/refund/">청약철회 및 환불정책</a>·<a href="/player/terms/">이용약관</a>을 확인해 주세요.</p>
-  </section>
+  </div>
 </main>
 <footer>
   상호: 유토비트(utobit) | 대표자: 박영시 | 사업자등록번호: 598-01-03840<br>
-  주소: 충청북도 충주시 연수서2길 7, 301호(연수동) | 전화: <span id="bizTel">010-9332-6788</span><br>
-  통신판매업 신고번호: <span id="bizMailOrder">제2026-충북충주-0502호</span> | 이메일: clus0109@gmail.com
+  주소: 충청북도 충주시 연수서2길 7, 301호(연수동) | 전화: 010-9332-6788<br>
+  통신판매업 신고번호: 제2026-충북충주-0502호 | 이메일: clus0109@gmail.com
 </footer>
-
 <script>
-const Q = new URLSearchParams(location.search);
-const TEST = Q.get("test") === "1";   // 테스트 서버(prod 스택) — 공개 링크는 live
-const API = TEST ? "https://uwpaalwrka.execute-api.ap-northeast-2.amazonaws.com/prod/player/toss"
-                 : "https://2tyrh0141d.execute-api.ap-northeast-2.amazonaws.com/prod/player/toss";
-const $ = (id) => document.getElementById(id);
-const won = (n) => "₩" + Number(n).toLocaleString("ko-KR");
-const num = (n) => Number(n).toLocaleString("ko-KR");
-// 판매 상품(서버 표 lambda_purchase_verify.PRICE_KRW 와 같은 값 — 결제 금액은 언제나 서버가 정한다. 이 표는 결제 개통 전 안내용)
-const STATIC_PRODUCTS = [["크리스탈 1,000개", 1100], ["크리스탈 3,000개", 3300], ["크리스탈 5,000개", 5500], ["성좌와의 계약(30일)", 5500],
-  ["크리스탈 10,000개", 11000], ["시스템의 큰손", 11000], ["이나리 스타터 팩", 11000], ["헌터 패스", 25000], ["크리스탈 30,000개", 33000],
-  ["이나리 수확제 팩", 33000], ["크리스탈 50,000개", 55000], ["미드나이트 소드 팩", 55000], ["이나리 풀 팩", 55000], ["크리스탈 100,000개", 100000]];
-let PRODUCTS = [], CLIENT_KEY = "", picked = null, widgets = null, order = null;
-
-async function api(body) {
-  const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  let j = {}; try { j = await r.json(); } catch (e) {}
-  return { status: r.status, ...j };
-}
-function banner(kind, html) { $("banner").innerHTML = html ? `<div class="msg ${kind}">${html}</div>` : ""; }
-
-// ── 1. 계정 ── 닉네임으로 찾고(겹치면 후보 전부) 레벨·가입 순번을 보고 고른다. 서버가 서명한 ref 로 주문한다.
-let ACCT = null;
-const esc = (t) => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-function renderAccount() {
-  $("acctBox").innerHTML = `<div class="acct"><input id="nickIn" placeholder="게임 닉네임 2글자 이상 입력" maxlength="40" autocomplete="off">
-    <button class="btn sm" id="nickBtn">찾기</button></div><div id="acctList"></div>`;
-  $("nickBtn").onclick = () => findAccount(true);
-  $("nickIn").onkeydown = (e) => { if (e.key === "Enter") findAccount(true); };
-  $("nickIn").oninput = () => { clearTimeout(SUG_T); SUG_T = setTimeout(() => findAccount(false), 300); };
-}
-let SUG_T = null, SUG_SEQ = 0;
-// 1106 마스터 "자동검색 — 검색하면 여러개 나오고 그 중에서 내꺼 클릭": 입력하는 대로 비슷한 닉네임 후보(최대 8)를 띄운다.
-async function findAccount(now) {
-  const nick = $("nickIn").value.trim();
-  ACCT = null; refreshPay();
-  if (nick.length < 2) { $("acctList").innerHTML = nick && now ? `<p class="who">2글자 이상 입력해 주세요.</p>` : ""; return; }
-  const seq = ++SUG_SEQ;
-  $("acctList").innerHTML = `<p class="who">찾는 중…</p>`;
-  const r = await api({ action: "lookup", nickname: nick, partial: true });
-  if (seq !== SUG_SEQ) return;   // 더 최근 입력의 결과만 그린다
-  const list = r.accounts || [];
-  if (!list.length) { $("acctList").innerHTML = `<p class="who">'${esc(nick)}'(이)가 들어간 닉네임을 찾지 못했습니다.</p>`; return; }
-  $("acctList").innerHTML = `<p class="who">내 계정을 눌러 고르세요. 레벨·가입 순번으로 확인할 수 있습니다.</p><div class="grid">` + list.map((a, i) =>
-    `<button class="prod acc" data-i="${i}"><div class="nm">${esc(a.nickname)}</div><div class="pr">Lv.${a.level}</div><div class="bn">가입 순번 #${a.regNo}</div></button>`).join("") + `</div>`;
-  document.querySelectorAll(".acc").forEach(b => b.onclick = () => {
-    document.querySelectorAll(".acc").forEach(x => x.classList.remove("sel"));
-    b.classList.add("sel"); ACCT = list[+b.dataset.i]; refreshPay();
-  });
-}
-
-// ── 2. 상품 ──
-async function loadProducts() {
-  const r = await api({ action: "products" });
-  if (!r.ok) {
-    if (r.error === "toss_not_configured") {
-      $("products").innerHTML = STATIC_PRODUCTS.map(p => `<div class="prod off"><div class="nm">${p[0]}</div><div class="pr">${won(p[1])}</div>
-        <div class="bn">웹 결제 보너스 +${num(Math.floor(p[1] / 11))} 크리스탈</div></div>`).join("");
-      banner("info", "웹 결제를 준비하고 있습니다. 결제가 열리면 이 화면에서 바로 구매할 수 있습니다.");
-    } else $("products").textContent = "상품을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.";
-    return;
+/* 웹 결제 종료 안내(2026-12-15). 언어 선택은 법적 문서(legal-lang.js)와 같은 방식 — ?lang=, 기억한 언어, 브라우저 언어 순. */
+(function () {
+  var LANGS = [["ko", "한국어"], ["en", "English"], ["ja", "日本語"], ["zh-Hans", "简体中文"], ["zh-Hant", "繁體中文"], ["es", "Español"], ["pt", "Português"],
+    ["de", "Deutsch"], ["fr", "Français"], ["it", "Italiano"], ["ru", "Русский"], ["id", "Bahasa Indonesia"], ["th", "ไทย"], ["vi", "Tiếng Việt"],
+    ["tr", "Türkçe"], ["pl", "Polski"], ["ar", "العربية"]];
+  var T = {
+    "ko": ["웹 결제는 제공하지 않습니다", "유료 상품은 게임 안 상점에서 구매해 주세요. 결제는 Google Play 또는 App Store 인앱 결제로만 진행됩니다.", "청약철회 및 환불정책"],
+    "en": ["Web payment is not available", "Please purchase paid items from the in-game shop. Payments are made only through Google Play or App Store in-app purchases.", "Withdrawal and Refund Policy"],
+    "ja": ["ウェブ決済は提供していません", "有料商品はゲーム内ショップでご購入ください。お支払いは Google Play または App Store のアプリ内課金のみとなります。", "申込撤回・返金ポリシー"],
+    "zh-Hans": ["不提供网页支付", "付费商品请在游戏内商店购买。仅支持通过 Google Play 或 App Store 应用内购买付款。", "撤回订购及退款政策"],
+    "zh-Hant": ["不提供網頁付款", "付費商品請在遊戲內商店購買。僅支援透過 Google Play 或 App Store 應用程式內購買付款。", "撤回訂購及退款政策"],
+    "es": ["El pago web no está disponible", "Compra los artículos de pago en la tienda del juego. Los pagos solo se realizan mediante compras dentro de la app de Google Play o App Store.", "Política de desistimiento y reembolso"],
+    "pt": ["O pagamento pela web não está disponível", "Compre os itens pagos na loja do jogo. Os pagamentos são feitos apenas por compras no app do Google Play ou da App Store.", "Política de desistência e reembolso"],
+    "de": ["Web-Zahlung wird nicht angeboten", "Bitte kaufe kostenpflichtige Artikel im Shop im Spiel. Zahlungen erfolgen ausschließlich über In-App-Käufe bei Google Play oder im App Store.", "Widerrufs- und Erstattungsrichtlinie"],
+    "fr": ["Le paiement web n'est pas proposé", "Veuillez acheter les articles payants dans la boutique du jeu. Les paiements se font uniquement par achats intégrés Google Play ou App Store.", "Politique de rétractation et de remboursement"],
+    "it": ["Il pagamento web non è disponibile", "Acquista gli articoli a pagamento nel negozio del gioco. I pagamenti avvengono solo tramite acquisti in-app di Google Play o App Store.", "Politica di recesso e rimborso"],
+    "ru": ["Оплата через сайт недоступна", "Платные товары приобретайте во внутриигровом магазине. Оплата производится только через встроенные покупки Google Play или App Store.", "Политика отказа от покупки и возврата средств"],
+    "id": ["Pembayaran web tidak tersedia", "Silakan beli item berbayar di toko dalam game. Pembayaran hanya dilakukan melalui pembelian dalam aplikasi Google Play atau App Store.", "Kebijakan Pembatalan dan Pengembalian Dana"],
+    "th": ["ไม่มีบริการชำระเงินผ่านเว็บ", "กรุณาซื้อสินค้าแบบชำระเงินที่ร้านค้าในเกม การชำระเงินทำได้ผ่านการซื้อในแอปของ Google Play หรือ App Store เท่านั้น", "นโยบายการยกเลิกคำสั่งซื้อและการคืนเงิน"],
+    "vi": ["Không hỗ trợ thanh toán trên web", "Vui lòng mua vật phẩm trả phí tại cửa hàng trong trò chơi. Chỉ thanh toán qua mua hàng trong ứng dụng của Google Play hoặc App Store.", "Chính sách hủy đơn và hoàn tiền"],
+    "tr": ["Web üzerinden ödeme sunulmamaktadır", "Ücretli ürünleri lütfen oyun içi mağazadan satın alın. Ödemeler yalnızca Google Play veya App Store uygulama içi satın alma ile yapılır.", "Cayma ve İade Politikası"],
+    "pl": ["Płatność przez stronę nie jest dostępna", "Płatne przedmioty kupuj w sklepie w grze. Płatności są realizowane wyłącznie przez zakupy w aplikacji Google Play lub App Store.", "Zasady odstąpienia i zwrotów"],
+    "ar": ["الدفع عبر الموقع غير متاح", "يرجى شراء العناصر المدفوعة من المتجر داخل اللعبة. يتم الدفع فقط عبر عمليات الشراء داخل التطبيق في Google Play أو App Store.", "سياسة الانسحاب والاسترداد"]
+  };
+  var KEY = "player_legal_lang";
+  function norm(code) {
+    if (!code) return null;
+    if (T[code]) return code;
+    var l = String(code).toLowerCase();
+    if (l.indexOf("zh") === 0) return /(tw|hk|mo|hant)/.test(l) ? "zh-Hant" : "zh-Hans";
+    var base = l.split("-")[0];
+    return T[base] ? base : null;
   }
-  PRODUCTS = r.products; CLIENT_KEY = r.clientKey;
-  $("products").innerHTML = PRODUCTS.map((p, i) => `<button class="prod" data-i="${i}">
-      <div class="nm">${p.orderName}</div><div class="pr">${won(p.amount)}</div>
-      <div class="bn">웹 결제 보너스 +${num(p.webBonus)} 크리스탈</div></button>`).join("");
-  document.querySelectorAll("#products .prod").forEach(b => b.onclick = () => {
-    document.querySelectorAll("#products .prod").forEach(x => x.classList.remove("sel"));
-    b.classList.add("sel"); picked = PRODUCTS[+b.dataset.i]; refreshPay();
-  });
-}
-
-// ── 3. 결제 ── 주문(서버가 금액 결정) → 토스 결제위젯 → successUrl 로 돌아오면 confirm
-async function refreshPay() {
-  if (!picked || !ACCT) { $("stepPay").classList.add("hidden"); return; }
-  $("stepPay").classList.remove("hidden"); $("payBtn").disabled = true; PAY_READY = false;
-  $("acctOk").checked = false;
-  $("acctOkText").innerHTML = `받는 계정 <b>${esc(ACCT.nickname)}</b> (Lv.${ACCT.level} · 가입 순번 #${ACCT.regNo})이 내 게임 계정이 맞습니다. 결제 후에는 다른 계정으로 옮길 수 없습니다.`;
-  const r = await api({ action: "order", ref: ACCT.ref, productId: picked.productId, channel: "web" });
-  if (!r.ok) { banner("err", "주문을 만들지 못했습니다(" + (r.error || r.status) + ")."); return; }
-  banner("", ""); order = r;
-  const gift = picked.crystal ? `크리스탈 ${num(picked.crystal)}개 + 웹 보너스 ${num(r.webBonus)}개` : `${r.orderName} + 웹 보너스 크리스탈 ${num(r.webBonus)}개`;
-  $("summary").innerHTML = `받는 계정: <b>${esc(ACCT.nickname)}</b> (Lv.${ACCT.level} · #${ACCT.regNo})<br><b>${r.orderName}</b> · ${won(r.amount)}<br>받는 것: ${gift}`;
-  const tp = TossPayments(CLIENT_KEY);
-  widgets = tp.widgets({ customerKey: r.customerKey });
-  await widgets.setAmount({ currency: "KRW", value: r.amount });
-  $("payment-method").innerHTML = ""; $("agreement").innerHTML = "";
-  await Promise.all([
-    widgets.renderPaymentMethods({ selector: "#payment-method", variantKey: "DEFAULT" }),
-    widgets.renderAgreement({ selector: "#agreement", variantKey: "AGREEMENT" }),
-  ]);
-  PAY_READY = true; syncPay();
-}
-let PAY_READY = false;
-function syncPay() { $("payBtn").disabled = !(PAY_READY && $("acctOk").checked); }
-$("acctOk").onchange = syncPay;
-$("payBtn").onclick = async () => {
-  if (!widgets || !order || !$("acctOk").checked) return;
-  const back = location.origin + location.pathname + "?" + (TEST ? "test=1&" : "");
-  try {
-    await widgets.requestPayment({ orderId: order.orderId, orderName: order.orderName, successUrl: back + "r=ok", failUrl: back + "r=fail" });
-  } catch (e) { banner("err", "결제를 시작하지 못했습니다: " + (e.message || e)); }
-};
-
-// ── 결과 ──
-function showResult(html) {
-  ["stepAccount", "stepProduct", "stepPay"].forEach(id => $(id).classList.add("hidden"));
-  $("stepResult").classList.remove("hidden"); $("result").innerHTML = html;
-}
-function vaText(v, due) { return `입금 계좌: ${v.bankCode || ""} ${v.accountNumber || ""}<br>입금 기한: ${due || v.dueDate || ""}<br>입금이 확인되면 게임 계정에 자동으로 들어갑니다.`; }
-async function handleReturn() {
-  const r = Q.get("r");
-  if (r === "fail") { showResult(`<div class="msg err">결제가 완료되지 않았습니다. ${Q.get("message") || ""}</div>`); return true; }
-  if (r !== "ok") return false;
-  showResult(`<div class="msg info">결제를 확인하고 있습니다…</div>`);
-  const c = await api({ action: "confirm", paymentKey: Q.get("paymentKey"), orderId: Q.get("orderId"), amount: Number(Q.get("amount")) });
-  history.replaceState(null, "", location.pathname + (TEST ? "?test=1" : ""));   // 새로고침해도 다시 승인 요청하지 않게
-  if (c.status === "GRANTED") {
-    const extra = [c.firstBonus ? `첫 결제 1+1 +${num(c.firstBonus)}` : "", c.webBonus ? `웹 보너스 +${num(c.webBonus)}` : ""].filter(Boolean).join(" · ");
-    const rc = [c.receiptUrl ? `<a href="${esc(c.receiptUrl)}" target="_blank" rel="noopener">영수증 보기</a>` : "",
-                c.cashReceiptUrl ? `<a href="${esc(c.cashReceiptUrl)}" target="_blank" rel="noopener">현금영수증 보기</a>` : ""].filter(Boolean).join(" · ");
-    showResult(`<div class="msg ok">결제가 완료되어 게임 계정에 지급했습니다.${extra ? "<br>" + extra : ""}<br>게임을 다시 열면 반영됩니다.${rc ? "<br>" + rc : ""}<br>주문번호: ${esc(Q.get("orderId") || "")}</div>`);
-  } else if (c.status === "WAITING") {
-    showResult(`<div class="msg info">${vaText(c.virtualAccount || {})}</div>`);
-  } else {
-    showResult(`<div class="msg err">결제 확인에 실패했습니다(${c.code || c.error || c.status}). 승인되지 않은 결제는 청구되지 않습니다. 문제가 계속되면 이메일로 주문번호 ${Q.get("orderId") || ""}를 알려 주세요.</div>`);
+  function wanted() {
+    var q = null;
+    try { q = new URLSearchParams(location.search).get("lang"); } catch (e) { }
+    var n = norm(q);
+    if (n) return n;
+    try { var s = localStorage.getItem(KEY); if (s && T[s]) return s; } catch (e) { }
+    var list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || "ko"];
+    for (var i = 0; i < list.length; i++) { var c = norm(list[i]); if (c) return c; }
+    return "en";
   }
-  return true;
-}
-
-(async () => {
-  if (await handleReturn()) return;
-  renderAccount(); await loadProducts();
+  function apply(code) {
+    var t = T[code];
+    document.documentElement.lang = code;
+    document.documentElement.dir = code === "ar" ? "rtl" : "ltr";
+    document.getElementById("t").textContent = t[0];
+    document.getElementById("b").textContent = t[1];
+    var r = document.getElementById("refund");
+    r.textContent = t[2];
+    r.href = "/player/refund/" + (code === "ko" ? "" : code + "/");
+    document.title = t[0] + " | Player : Final Raid";
+  }
+  var sel = document.getElementById("lang"), cur = wanted();
+  LANGS.forEach(function (l) {
+    var o = document.createElement("option"); o.value = l[0]; o.textContent = l[1]; if (l[0] === cur) o.selected = true; sel.appendChild(o);
+  });
+  sel.onchange = function () { try { localStorage.setItem(KEY, sel.value); } catch (e) { } apply(sel.value); };
+  apply(cur);
 })();
 </script>
 </body>
