@@ -9,7 +9,7 @@
   var ICON = window.DL5K_ICON || '../assets/icon.jpg';
   var STORE = 'https://play.google.com/store/apps/details?id=com.utobit.playerfinalraid';
   var KEY = 'dl5kHide';   // localStorage: 숨김을 고른 날(YYYY-MM-DD)
-  if (!DL5K_ON) return;
+  if (!DL5K_ON || window.DL10K_ON) return;   // 10,000 판(dl10k.js)이 켜지면 물러난다
 
   // ── 문구: [버튼 둘째 줄, 머리표, 제목, 본문, 스토어 버튼, 오늘 하루 보지 않기, 닫기] ──
   //  숫자(5,000)는 언어별 표기로 따로 찍는다. {n} = 숫자 자리.
