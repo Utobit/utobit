@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Player : Final Raid</title>
+<meta name="theme-color" content="#05030f">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+KR:wght@400;700;900&family=Noto+Sans+JP:wght@400;700&family=Noto+Sans+TC:wght@400;700&family=Noto+Sans+SC:wght@400;700&family=Noto+Sans+Thai:wght@400;700&family=Noto+Sans+Arabic:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../globe/contents/contents.css">
+<style>
+  /* 내 계정 대시보드(데모) — 디자인 최소. 색·글꼴은 지구본 contents.css 변수 그대로, 버튼 반응은 색 변화만, 글자는 자르지 않고 줄바꿈 */
+  #view{margin-top:16px}
+  #view *{overflow-wrap:break-word}
+  .box{padding:18px;border:1px solid var(--line);border-radius:18px;background:var(--panel)}
+  .box+.box{margin-top:14px}
+  .box h2{font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--muted);margin-bottom:10px}
+  .head .nm{font-size:24px;font-weight:800;line-height:1.35}
+  .head .nm small{font-size:16px;font-weight:600;color:var(--muted);margin-inline-start:4px}
+  .rows{list-style:none}
+  .rows li{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px;padding:9px 0;border-top:1px solid var(--line)}
+  .rows li:first-child{border-top:0;padding-top:2px}
+  .rows li:last-child{padding-bottom:2px}
+  .rows .k{font-size:14px;font-weight:700}
+  .rows .v{font-size:14px;color:var(--body);font-variant-numeric:tabular-nums;text-align:end}
+  .rows .v.gd{color:var(--gold);font-weight:700}
+  .rows .v.no{color:var(--muted)}
+  .login{text-align:center;padding:30px 18px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;margin-top:18px;padding:11px 22px;border:1px solid var(--line-strong);border-radius:999px;
+    background:var(--panel2);color:var(--text);font:inherit;font-size:15px;font-weight:700;line-height:1.4;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+  .btn:hover,.btn:active{border-color:var(--gold);background:rgba(60,45,120,.75)}
+  .btn:disabled{color:var(--muted);border-color:var(--line);background:var(--panel);cursor:default}
+  .btn svg{flex:none;width:18px;height:18px}
+  .btn.sm{margin-top:0;padding:7px 18px;font-size:13px;font-weight:600;color:var(--muted)}
+  .sub,.note{margin-top:14px;font-size:13px;color:var(--muted);line-height:1.7}
+  .err{margin-top:14px;font-size:14px;color:var(--red);line-height:1.6}
+  .foot{margin-top:18px;text-align:center}
+  #demo{margin-top:10px;font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<h1 id="title"></h1>
+<p id="demo"></p>
+<!-- 흐름: 로그인 버튼 → 구글 로그인(Firebase) → 대시보드 → 로그아웃. 문구 = ../globe/me/me_i18n.js + dash_i18n.js(17개 언어) -->
+<main id="view"></main>
+<script src="../globe/me/me_i18n.js"></script>
+<script src="dash_i18n.js"></script>
+<script src="dash.js"></script>
+</body>
+</html>
