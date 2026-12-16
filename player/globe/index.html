@@ -159,6 +159,7 @@
     .ranks .who { min-width: 0; }
     .ranks .who b { display: block; font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .ranks .who small { display: block; margin-top: 1px; font-size: 11px; color: var(--dim); }
+    #hlist .who b { white-space: normal; overflow: visible; }   /* 유적지 이름은 자르지 않는다 */
     .ranks .sc { font-size: 13px; font-weight: 700; color: var(--cyan); font-variant-numeric: tabular-nums; }
 
     /* 유저 버튼(랭킹 막대 왼쪽) — 유토비트 계정 로그인·내 계정·게시판(../../assets/ub/ub.js) */
@@ -438,6 +439,7 @@
   <button class="hud glass burger" id="burger" type="button" aria-expanded="false"><i></i><i></i><i></i></button>
   <div class="hud glass bmenu" id="bmenu" hidden>
     <button type="button" id="m-gates"><i></i><span data-t="gTitle"></span></button>
+    <button type="button" id="m-heritage"><i class="sys"></i><span data-t="heritage"></span></button>
     <button type="button" id="m-guide"><i class="sys"></i><span data-t="guideTitle"></span></button>
     <button type="button" id="m-items"><i class="sys"></i><span id="m-items-lbl"></span></button>
     <button type="button" id="m-skills"><i class="sys"></i><span id="m-skills-lbl"></span></button>
@@ -451,6 +453,10 @@
   <div class="hud glass drawer" id="guide" hidden>
     <h2 data-t="guideTitle"></h2>
     <div class="doc" id="doc"></div>
+  </div>
+  <div class="hud glass drawer" id="hdrawer" hidden>
+    <h2 data-t="heritage"></h2>
+    <div class="ranks" id="hlist"></div>
   </div>
   <div class="hud glass drawer" id="gdrawer" hidden>
     <h2 data-t="gTitle"></h2>
@@ -1479,7 +1485,23 @@
     if (niDot) { niDot.remove(); niDot = null; }
     if (on && map) niDot = new mapboxgl.Marker({ element: el('div', 'nidot') }).setLngLat([0, 0]).addTo(map);
   }
-  var siteMarkers = [];
+  var siteMarkers = [], heritageRows = null;
+  // 유적지 목록(1217 마스터) — 발견된 유적지 이름·최초 발견자·좌표. 누르면 그 자리로 간다
+  function drawHeritage() {
+    var box = $('hlist'); box.textContent = '';
+    if (heritageRows == null) { box.appendChild(el('div', 'msg', T.searching)); return; }
+    heritageRows.slice().sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; }).forEach(function (x) {
+      var b = el('button'); b.type = 'button';
+      b.appendChild(el('span', 'no', ''));
+      var who = el('span', 'who');
+      who.appendChild(el('b', null, x.name));
+      who.appendChild(el('small', null, x.lat.toFixed(4) + ', ' + x.lng.toFixed(4) + (x.by ? ' · ' + T.firstBy + ' ' + x.by : '')));
+      b.appendChild(who);
+      b.appendChild(el('span', 'sc', ''));
+      b.addEventListener('click', function () { closeBurger(); openSite('hr', x); });
+      box.appendChild(b);
+    });
+  }
   function openSite(kind, x) {
     userTouched = true;
     if (floodPopup) { floodPopup.remove(); floodPopup = null; }
@@ -1506,7 +1528,9 @@
       .then(function (j) {
         siteMarkers.forEach(function (m) { m.remove(); });
         siteMarkers = [];
-        placeSites('hr', j && j.heritage);
+        heritageRows = (j && j.heritage) || [];
+        placeSites('hr', heritageRows);
+        if (!$('hdrawer').hidden) drawHeritage();
         var th = ((j && j.threats) || []).filter(function (x) { return THREAT_NAME[x.id]; });
         th.forEach(function (x) { x.name = THREAT_NAME[x.id]; });
         placeSites('th', th);
@@ -1516,7 +1540,7 @@
   }
 
   function closeBurger() {
-    $('bmenu').hidden = true; $('lmenu').hidden = true; $('gdrawer').hidden = true; $('guide').hidden = true;
+    $('bmenu').hidden = true; $('lmenu').hidden = true; $('gdrawer').hidden = true; $('guide').hidden = true; $('hdrawer').hidden = true;
     $('burger').setAttribute('aria-expanded', 'false');
   }
   function openBurgerPanel(id) {                  // id = 'bmenu'(메뉴) | 'gdrawer'(범람 게이트) | 'guide'(시스템 안내서)
@@ -1526,6 +1550,7 @@
     $('burger').setAttribute('aria-expanded', 'true');
     if (id === 'gdrawer') drawGates();
     if (id === 'guide') drawGuide();
+    if (id === 'hdrawer') drawHeritage();
   }
   function toggleGates(open) { if (open === false) closeBurger(); else openBurgerPanel('gdrawer'); }
 
@@ -1567,6 +1592,7 @@
   $('c-fold').addEventListener('click', function () { setFold(!$('card').classList.contains('folded')); });
   $('m-gates').addEventListener('click', function () { openBurgerPanel('gdrawer'); });
   $('m-guide').addEventListener('click', function () { openBurgerPanel('guide'); });
+  $('m-heritage').addEventListener('click', function () { openBurgerPanel('hdrawer'); });
   // 1017 마스터('장비 도감 공개 루트'): 지구본 메뉴 → /player/globe/item/ (17개 언어, 현재 수치 + 업데이트 예정)
   var GEAR_LBL = {"ko": "장비 도감", "en": "Gear Codex", "ja": "装備図鑑", "zh-Hans": "装备图鉴", "zh-Hant": "裝備圖鑑", "de": "Ausrüstungs-Kodex", "fr": "Codex d'équipement", "es": "Códice de equipo", "it": "Codice equipaggiamento", "pt": "Códice de equipamentos", "pl": "Kodeks ekwipunku", "ru": "Кодекс снаряжения", "tr": "Ekipman Kodeksi", "vi": "Sổ tay trang bị", "id": "Kodeks Perlengkapan", "th": "สารานุกรมอุปกรณ์", "ar": "موسوعة المعدات"};
   $('m-items-lbl').textContent = GEAR_LBL[LANG] || GEAR_LBL.en;
