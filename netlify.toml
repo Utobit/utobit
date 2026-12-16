@@ -8,6 +8,19 @@
   status = 301
   force  = true
 
+# 유토비트 로그인(1217) — 구글 로그인 창에 firebaseapp.com 대신 utobit.net 이 나오도록 Firebase 로그인 처리 경로를 이 도메인으로 중계.
+# (웹 설정 authDomain 을 utobit.net 으로 바꾸는 것은 구글 OAuth 클라이언트에 https://utobit.net/__/auth/handler 를 허용한 뒤)
+[[redirects]]
+  from = "/__/auth/*"
+  to   = "https://player-a9b2c.firebaseapp.com/__/auth/:splat"
+  status = 200
+  force  = true
+[[redirects]]
+  from = "/__/firebase/*"
+  to   = "https://player-a9b2c.firebaseapp.com/__/firebase/:splat"
+  status = 200
+  force  = true
+
 # 구 da/ustore/ 경로 (legacy)
 [[redirects]]
   from = "/da/ustore/*"
