@@ -64,7 +64,12 @@
     '-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#eee;font:14px/1.5 Inter,"Noto Sans KR","Noto Sans JP",sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.4)}' +
     '.ub-menu .who{padding:10px 12px 8px;font-weight:700;overflow-wrap:anywhere}.ub-menu .who small{display:block;font-weight:400;font-size:12px;color:#a9a3c4}' +
     '.ub-menu a,.ub-menu button{display:block;width:100%;text-align:start;padding:10px 12px;border:0;border-radius:9px;background:transparent;color:inherit;font:inherit;cursor:pointer;text-decoration:none}' +
-    '.ub-menu a:hover,.ub-menu button:hover{background:rgba(150,130,255,.16)}.ub-menu hr{border:0;border-top:1px solid rgba(150,130,255,.2);margin:4px 6px}';
+    '.ub-menu a:hover,.ub-menu button:hover{background:rgba(150,130,255,.16)}.ub-menu hr{border:0;border-top:1px solid rgba(150,130,255,.2);margin:4px 6px}' +
+    /* 밝은 사이트(유토비트 본 사이트·계정·게시판) — <html data-theme="light"> 또는 window.UB_THEME = "light" */
+    '.ub-menu.light{background:#fff;color:#111827;border-color:#e5e7eb;box-shadow:0 12px 32px rgba(17,24,39,.12)}.ub-menu.light .who small{color:#6b7280}.ub-menu.light a:hover,.ub-menu.light button:hover{background:#f3f4f6}.ub-menu.light hr{border-top-color:#f3f4f6}' +
+    '.ub-nav{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:999px;border:1px solid #e5e7eb;background:#fff;color:#111827;font:600 13px/1 Inter,"Noto Sans KR",sans-serif;cursor:pointer;transition:border-color .15s,background .15s}' +
+    '.ub-nav:hover,.ub-nav[aria-expanded="true"]{border-color:#d1d5db;background:#f9fafb}.ub-nav svg{width:16px;height:16px;fill:currentColor}.ub-nav.in{border-color:#111827}' +
+    '[data-theme="dark"] .ub-nav{background:#161b22;color:#f0f6fc;border-color:#30363d}[data-theme="dark"] .ub-nav.in{border-color:#f0f6fc}';
   document.head.appendChild(css);
 
   var ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4.2"/><path d="M3.5 21c.7-4.4 4.1-7 8.5-7s7.8 2.6 8.5 7z"/></svg>';
@@ -76,6 +81,7 @@
     btn.addEventListener('click', function (e) { e.stopPropagation(); menu && !menu.hidden ? close() : open(); });
     menu = document.createElement('div'); menu.className = 'ub-menu'; menu.hidden = true; menu.setAttribute('role', 'menu');
     if (lang === 'ar') menu.dir = 'rtl';
+    if (window.UB_THEME === 'light' || (window.UB_THEME !== 'dark' && document.documentElement.getAttribute('data-theme') === 'light')) menu.classList.add('light');
     document.body.appendChild(menu);
     document.addEventListener('click', function (e) { if (menu && !menu.hidden && !menu.contains(e.target)) close(); });
     paint();
@@ -114,8 +120,12 @@
   function paint() {
     if (!btn) return;
     var nick = me && me.account && me.account.nick;
-    btn.innerHTML = nick ? '' : ICON;
-    if (nick) btn.textContent = Array.from(nick)[0].toUpperCase();
+    if (btn.classList.contains('ub-nav')) {   // 본 사이트 상단 메뉴 — 글자 버튼(로그인 / 닉네임)
+      btn.innerHTML = ICON; btn.appendChild(document.createElement('span')).textContent = cur ? (nick || t('account')) : t('login');
+    } else {
+      btn.innerHTML = nick ? '' : ICON;
+      if (nick) btn.textContent = Array.from(nick)[0].toUpperCase();
+    }
     btn.classList.toggle('in', !!cur);
     btn.setAttribute('aria-label', cur ? (nick || t('account')) : t('login'));
     btn.title = cur ? (nick || t('account')) : t('login');
