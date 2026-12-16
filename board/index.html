@@ -40,7 +40,9 @@
     if (!u) { writeBox.appendChild(el('p', 'note', t('loginToWrite'))); var g = el('button', 'btn', t('google')); g.type = 'button'; g.style.marginTop = '10px'; g.onclick = function () { UB.signIn().catch(function () {}); }; writeBox.appendChild(g); return; }
     if (!me || me.error) return;
     if (!me.account) { writeBox.appendChild(el('p', 'note', t('needAccount'))); var a = el('a', 'btn', t('createTitle')); a.href = '../account/' + location.search; a.style.marginTop = '10px'; writeBox.appendChild(a); return; }
-    writeBox.appendChild(el('h2', null, t('write') + ' · ' + me.account.nick));
+    if (!(me.games || []).length) { writeBox.appendChild(el('p', 'note', t('eNeedGame'))); return; }   // 게임 계정 연결된 사람만 글쓰기
+    var mc = (me.games || []).filter(function (g) { return g.main; })[0];
+    writeBox.appendChild(el('h2', null, t('write') + ' · ' + me.account.nick + (mc ? ' · ' + mc.nick + ' Lv.' + mc.level : '')));
     var ti = el('input', 'f'); ti.maxLength = 60; ti.placeholder = t('title'); writeBox.appendChild(ti);
     var bo = el('textarea', 'f'); bo.maxLength = 2000; bo.placeholder = t('body'); writeBox.appendChild(bo);
     var er = el('p', 'err'); er.hidden = true; writeBox.appendChild(er);
@@ -50,7 +52,7 @@
       s.disabled = true; er.hidden = true;
       UB.api('', { body: { op: 'post', board: board, title: ti.value, body: bo.value } }).then(function (j) {
         s.disabled = false;
-        if (j.ok) { ti.value = ''; bo.value = ''; load(); } else { er.textContent = j.message === 'too_fast' ? t('eTooFast') : j.message === 'empty' ? t('eEmpty') : t('eServer'); er.hidden = false; }
+        if (j.ok) { ti.value = ''; bo.value = ''; load(); } else { er.textContent = j.message === 'too_fast' ? t('eTooFast') : j.message === 'empty' ? t('eEmpty') : j.message === 'need_game' ? t('eNeedGame') : t('eServer'); er.hidden = false; }
       }, function () { s.disabled = false; er.textContent = t('eServer'); er.hidden = false; });
     };
   }
@@ -59,7 +61,7 @@
     if (!posts.length) { listBox.appendChild(el('p', 'note', t('empty'))); return; }
     posts.forEach(function (p) {
       var d = el('div', 'post'); d.appendChild(el('h3', null, p.title));
-      d.appendChild(el('div', 'meta', p.nick + ' · ' + when(p.at)));
+      d.appendChild(el('div', 'meta', p.nick + (p.char ? ' · ' + (p.char.nick || '') + ' Lv.' + p.char.level : '') + ' · ' + when(p.at)));
       d.appendChild(el('p', null, p.body));
       if (p.mine) { var x = el('button', 'btn sm', t('del')); x.type = 'button'; x.style.marginTop = '8px';
         x.onclick = function () { x.disabled = true; UB.api('', { body: { op: 'delpost', board: board, pid: p.pid } }).then(load); }; d.appendChild(x); }

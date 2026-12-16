@@ -42,13 +42,19 @@
     };
     return b;
   }
+  function sideLinks() {   // 로그인 화면 옆 — 지구본으로 / 유토비트 홈으로(마스터 1217)
+    var r = el('div', 'row');
+    var a = el('a', 'btn sm', t('toGlobe')); a.href = '/player/globe/' + (UB.lang === 'en' ? '' : '?hl=' + encodeURIComponent(UB.lang)); r.appendChild(a);
+    var h = el('a', 'btn sm', t('toHome')); h.href = '/'; r.appendChild(h);
+    return r;
+  }
   function draw() {
     view.textContent = '';
     var u = UB.user(), me = UB.me();
     if (!u) {
       var b = el('div', 'box'); b.appendChild(el('p', 'note', t('createDesc')));
       var r = el('div', 'row'); var g = el('button', 'btn', t('google')); g.type = 'button'; g.onclick = function () { UB.signIn().catch(function () {}); };
-      r.appendChild(g); b.appendChild(r); view.appendChild(b); return;
+      r.appendChild(g); b.appendChild(r); view.appendChild(b); view.appendChild(sideLinks()); return;
     }
     if (!me) { view.appendChild(el('p', 'note', t('loading'))); return; }
     if (me.error) { view.appendChild(el('p', 'err', errText(me.error))); return; }
@@ -70,10 +76,17 @@
       left.appendChild(el('b', null, (g.nick || '') + '  Lv.' + (g.level || 1)));
       left.appendChild(el('small', null, 'Player : Final Raid · ' + t('power') + ' ' + (g.power || 0).toLocaleString() + ' · ' + (g.grade || 'F')));
       row.appendChild(left);
-      var a = el('a', 'btn sm', t('view')); a.href = '../player/dashboard/?id=' + encodeURIComponent(g.id) + hl; row.appendChild(a);
+      var acts = el('div', 'row'); acts.style.marginTop = '0';
+      if (g.main) { var mb = el('span', 'btn sm', '★ ' + t('mainBadge')); mb.style.cursor = 'default'; acts.appendChild(mb); }
+      else { var sm = el('button', 'btn sm', t('setMain')); sm.type = 'button';
+        sm.onclick = function () { sm.disabled = true; UB.api('', { body: { op: 'main', game: g.game, id: g.id } }).then(function () { UB.refresh(); }); };
+        acts.appendChild(sm); }
+      var a = el('a', 'btn sm', t('view')); a.href = '../player/dashboard/?id=' + encodeURIComponent(g.id) + hl; acts.appendChild(a);
+      row.appendChild(acts);
       gb.appendChild(row);
     });
     if (!(me.games || []).length) gb.appendChild(el('p', 'note', t('noGames')));
+    if ((me.games || []).length) gb.appendChild(el('p', 'hint', t('mainHint')));
     gb.appendChild(el('p', 'hint', t('linkSoon')));
     view.appendChild(gb);
   }
