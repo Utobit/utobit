@@ -23,9 +23,13 @@ function pic(b,c){return art(b)?'<img class="'+c+'" src="'+P+art(b)+'" alt="'+e(
 function sec(id,title,body,tag){return '<section id="'+id+'" class="detail-section"><div class="section-heading"><h2>'+e(title)+'</h2>'+(tag||'')+'</div>'+body+'</section>';}
 function notice(){return '<aside class="review-note"><b>'+w('1차 디자인 검토본','First design review')+'</b><span>'+w('미출시 보스의 이미지와 스킬은 검토용 초안입니다.','Unreleased boss images and skills are review drafts.')+'</span></aside>';}
 function skills(a){return '<div class="skill-grid">'+a.map(function(s){return '<article class="skill"><div class="skill-head"><div><small>'+e(tr(s[1]))+'</small><h3>'+e(tr(s[0]))+'</h3></div></div><p>'+e(tr(s[3]))+'</p></article>';}).join('')+'</div>';}
+function sv(k,v){return num(v)+((L.pct||[]).indexOf(k)>=0?'%':'');}
+function gear(g){if(!g)return '';return '<p class="gear-meta">'+e(t(g.slot))+' · '+e(g.tier)+'</p><ul class="gear-stats">'+g.mains.map(function(m){return '<li><span>'+e(t(L.stat[m[0]]))+'</span><b>'+sv(m[0],m[1])+'</b><small>+5 → '+sv(m[0],m[2])+'</small></li>';}).join('')+g.subs.map(function(m){return '<li><span>'+e(t(L.stat[m[0]]))+'</span><b>'+sv(m[0],m[1])+'</b><small></small></li>';}).join('')+'</ul>';}
+function exch(x){if(!x)return '';return '<div class="gear-exch"><h4>'+e(t(x.title))+'</h4><ul>'+x.rows.map(function(r){return '<li><span class="grade">'+e(r.grade)+'</span><span class="sk">'+e(t(r.skill))+'</span><small>'+e(t(x.feather))+' ×'+num(r.feather)+(r.core?' + '+e(t(x.core))+' ×'+num(r.core):'')+'</small></li>';}).join('')+'</ul></div>';}
+function rate(b,d){return d.stagePct?d.stagePct.map(function(x){return fmt(t(b.stageLabel),x[0])+' '+x[1]+'%';}).join(' · '):d.pct+'%';}
 function drops(b,p){
  var a=b.drops;
- if(a&&a.length)return '<div class="reward-grid">'+a.map(function(d){return '<article class="reward"><img src="'+P+d.icon+'" alt="" loading="lazy"><div><h3>'+e(t(d.name))+'</h3><span class="drop-rate">'+e(d.pct)+'%</span></div></article>';}).join('')+'</div>';
+ if(a&&a.length)return '<div class="reward-grid">'+a.map(function(d){return '<article class="reward'+(d.gear||d.exch?' detailed':'')+'"><img src="'+P+d.icon+'" alt="" loading="lazy"><div><h3>'+e(t(d.name))+'</h3><span class="drop-rate">'+e(rate(b,d))+'</span>'+gear(d.gear)+exch(d.exch)+'</div></article>';}).join('')+'</div>';
  if(p&&p.rewards&&p.rewards.length)return '<div class="reward-grid">'+p.rewards.map(function(d){return '<article class="reward"><div><h3>'+e(tr(d[0]))+'</h3><p>'+e(tr(d[2]))+'</p></div></article>';}).join('')+'</div>';
  return '<p>'+e(t(L.tba))+'</p>';
 }
@@ -47,8 +51,8 @@ if(!official||b.patterns)html+=sec('patterns',t(L.skills),official?'<div id="pat
 html+=sec('drops',w('드랍 아이템','Item drops'),drops(b,p),!b.drops&&p?badge():'');
 html+='<nav class="dossier-pagination">'+(index>0?'<a href="'+url(D.bosses[index-1])+'">‹ '+e(t(D.bosses[index-1].name))+'</a>':'<span></span>')+(index<D.bosses.length-1?'<a href="'+url(D.bosses[index+1])+'">'+e(t(D.bosses[index+1].name))+' ›</a>':'')+'</nav>';$('body').innerHTML=html;
 if(!official)return;var cur=1;
-function stage(){var s=b.stages[cur-1];$('stages').innerHTML=b.stages.map(function(x,i){return '<button data-stage="'+(i+1)+'" aria-pressed="'+(cur===i+1)+'"><b>'+e(fmt(t(b.stageLabel),i+1))+'</b><span>Lv.'+x.lv+'</span></button>';}).join('');$('stage-stat').textContent=b.stats?fmt(t(b.stats),s.hp,s.atk):fmt(t(b.rewardLine),num(s.exp),num(s.gold),num(s.crystal));if(!b.patterns)return;
- $('pats').innerHTML=b.patterns.filter(function(x){return x.from<=cur;}).map(function(x){var text=fmt(t(x.text),s.breath,s.freeze),k=text.search(/[:：]/);return '<article class="skill official"><div class="skill-head"><img src="'+P+x.icon+'" alt="" loading="lazy"><h3>'+e(k>0?text.slice(0,k):text)+'</h3></div><p>'+e(k>0?text.slice(k+1).trim():'')+'</p></article>';}).join('');
+function stage(){var s=b.stages[cur-1];$('stages').innerHTML=b.stages.map(function(x,i){return '<button data-stage="'+(i+1)+'" aria-pressed="'+(cur===i+1)+'"><b>'+e(fmt(t(b.stageLabel),i+1))+'</b><span>Lv.'+x.lv+'</span></button>';}).join('');var st=[];if(b.stats)st.push(fmt(t(b.stats),num(s.hp),s.atk));if(b.rewardLine&&s.exp!=null)st.push(fmt(t(b.rewardLine),num(s.exp),num(s.gold),num(s.crystal)));$('stage-stat').textContent=st.join('\n');if(!b.patterns)return;
+ $('pats').innerHTML=b.patterns.filter(function(x){return x.from<=cur;}).map(function(x){var a=x.args?x.args.map(function(k){return s[k];}):[s.breath,s.freeze],text=fmt.apply(null,[t(x.text)].concat(a)),k=text.search(/[:：]/);return '<article class="skill official"><div class="skill-head">'+(x.icon?'<img src="'+P+x.icon+'" alt="" loading="lazy">':'')+'<h3>'+e(k>0?text.slice(0,k):text)+'</h3></div><p>'+e(k>0?text.slice(k+1).trim():'')+'</p></article>';}).join('');
 }
 $('stages').addEventListener('click',function(ev){var el=ev.target.closest('button[data-stage]');if(el){cur=+el.dataset.stage;stage();}});stage();
 })();

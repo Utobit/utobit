@@ -119,7 +119,104 @@ ph.update({
     'drops': [{'icon': picon(d['id']), 'name': L('item.name.' + d['id']), 'pct': ('%g' % (d['prob'] * 100))} for d in pdrops],
 })
 
-out = {'langs': LANGS, 'labels': dict(LABELS, soon=L('bossraid.fw.soon')), 'bosses': bosses}
+# ── 4) 1217 마스터: 홍옥새 패턴(단계 버튼) · 보상 아이템 능력치 ──
+#  패턴 수치 = 전투 엔진 CombatSimulator.Phoenix1208.cs 상수(서버 파티 엔진과 같은 소스) · 문구 = _phx_text.py(17개 언어) + 언어팩 패턴 이름
+#  장비 능력치 = ItemSO(장비 도감 생성기 tools/gen_globe_item_page.py 와 같은 읽기·같은 +5 배율) · 깃털 교환 = Serverless/tx_ops/phx.py PHX_EXCHANGE
+sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import _phx_text as PT
+import gen_globe_item_page as GI
+px = read(os.path.join(ROOT, 'Player', 'Assets', 'Scripts', 'Combat', 'CombatSimulator.Phoenix1208.cs'))
+def pnum(name):
+    m = re.search(r'\b%s\s*=\s*([-\d.]+)f?\b' % name, px)
+    if not m: die('CombatSimulator.Phoenix1208.%s 못 찾음' % name)
+    v = float(m.group(1)); return int(v) if v == int(v) else v
+def parr(name):
+    m = re.search(r'\b%s\s*=\s*\{([^}]*)\}' % name, px)
+    if not m: die('CombatSimulator.Phoenix1208.%s 못 찾음' % name)
+    return [num(float(x.strip().rstrip('f'))) for x in m.group(1).split(',')]
+enr = re.search(r'PhxWing\(boss,\s*allies,\s*([\d.]+)f\s*\+\s*([\d.]+)f\s*\*\s*\+\+boss\.phxEnrageHits', px)
+if not enr: die('홍옥새 격노 피해식 못 찾음')
+e0, e1 = float(enr.group(1)), float(enr.group(2))
+rev = re.search(r'phxRevivesLeft\s*=\s*s\s*>=\s*5\s*\?\s*(\d+)\s*:\s*s\s*>=\s*4\s*\?\s*(\d+)', px)
+if not rev: die('홍옥새 부활 횟수 못 찾음')
+if not re.search(r'phxStage\s*>=\s*2\s*&&.*PhxClawApply', cs): die('잿불 발톱 2단계 조건 못 찾음(CombatSimulator.cs)')
+if not re.search(r's\s*>=\s*3\s*&&\s*n\s*%\s*PhxMarkEvery', px): die('낙화 표식 3단계 조건 못 찾음')
+K = {'strikeEvery': pnum('PhxStrikeEvery'), 'strikeCoeff': num(pnum('PhxStrikeCoeff') * 100), 'wingEvery': pnum('PhxWingEvery'), 'wingRev': pnum('PhxWingEveryAfterRevive'),
+     'step': pnum('PhxWingStepPct'), 'max': pnum('PhxWingMaxPct'), 'emberMax': pnum('PhxEmberMax'), 'emberDot': pnum('PhxEmberDotPct'), 'healCut': pnum('PhxEmberHealCutPct'),
+     'pulseAdd': pnum('PhxPulsePartyAdd'), 'scorchEvery': pnum('PhxScorchEvery'), 'scorchMax': pnum('PhxScorchMax'), 'scorchPct': pnum('PhxScorchPct'),
+     'markEvery': pnum('PhxMarkEvery'), 'markPct': pnum('PhxMarkPct'), 'splash': pnum('PhxMarkSplashPct'), 'coreHp': pnum('PhxCoreHpPct'), 'coreTurns': pnum('PhxCoreTurns'),
+     'revHp': pnum('PhxReviveHpPct'), 'revBlast': pnum('PhxReviveBlastPct'), 'revEmber': pnum('PhxReviveEmber'), 'airEvery': pnum('PhxAirEvery'), 'airTurns': pnum('PhxAirTurns'),
+     'rainN': pnum('PhxRainTargets'), 'rainPct': pnum('PhxRainPct'), 'rainEmber': pnum('PhxRainEmber'), 'enrageActs': pnum('PhxEnrageActs'), 'enrageRound': pnum('PhxEnrageRound'),
+     'e1': num(e0 + e1), 'e2': num(e0 + 2 * e1), 'e3': num(e0 + 3 * e1)}
+if pnum('PhxAirStage') != 5: die('재앙의 비상 단계가 5가 아님 — _phx_text 의 단계 표기를 고칠 것')
+phmul, pamul, pwing, pwe, ppul, ppe = parr('PhxHpMul'), parr('PhxAtkMul'), parr('PhxWingPct'), parr('PhxWingEmber'), parr('PhxPulsePct'), parr('PhxPulseEmber')
+def pname(src, lang):
+    if src == 'ember': return PT.EMBER[lang]
+    kind, key = src.split(':', 1)
+    if kind == 'l10n': return L(key)[lang]
+    if kind == 'colon': return re.split(r'\s*[:：]', L(key)[lang], 1)[0].strip()
+    if kind == 'pair': a, b = key.split(','); return L(a)[lang] + ' → ' + L(b)[lang]
+    die('패턴 이름 출처 모름: ' + src)
+def pfill(t, lang):
+    t = t.replace('[ember]', PT.EMBER[lang])
+    t = re.sub(r'\[(\w+)\]', lambda m: str(K[m.group(1)]) if m.group(1) in K else die('상수 없음: ' + m.group(1)), t)
+    return t
+pats = []
+for key, frm, src, args, tx in PT.PATTERNS:
+    if set(tx) != set(LANGS): die('홍옥새 패턴 %s 문구 언어 %d개' % (key, len(tx)))
+    text = {}
+    for lang in LANGS:
+        cond, eff = tx[lang]
+        text[lang] = pname(src, lang) + ('(%s)' % pfill(cond, lang) if cond else '') + ': ' + pfill(eff, lang)
+    pats.append({'from': frm, 'text': text, 'args': args})
+ph['patterns'] = pats
+ph['stats'] = L('fwb.boss.stats')                  # 보스 공통(상태이상 저항 50% · 지속 -60% · 인원별 체력) = ApplyPhxRaid 와 같은 값
+if not re.search(r'statusResistPct\s*=\s*50f;\s*boss\.statusDurReducePct\s*=\s*60f', px): die('홍옥새 보스 공통 저항값이 서리늑대 문구(50% · -60%)와 다름')
+for i, st in enumerate(ph['stages']):
+    s_ = i + 1
+    st.update({'hp': phmul[i], 'atk': pamul[i], 'wing': pwing[i], 'wingEmber': pwe[i], 'pulse': ppul[i], 'pulseEmber': ppe[i],
+               'revives': int(rev.group(1)) if s_ >= 5 else int(rev.group(2)) if s_ >= 4 else 0})
+
+# 보상 아이템 능력치(서리늑대·홍옥새 공통)
+so = GI.read_itemso()
+tiers = json.loads(read(os.path.join(ROOT, 'Player', 'Assets', 'Resources', 'item_tiers.json'))); tier_of = dict(zip(tiers['ids'], tiers['tiers']))
+M5 = 1 + GI.RULES['enh_cum_pct'][-1] / 100
+EPIC = {'EQ_WEAPON_601', 'ACC_NECK_601'}            # gen_globe_item_page.tier_label 과 같은 규칙(홍옥새 장비 = E1)
+used_stats = set()
+def gear(i):
+    it = so.get(i)
+    if not it: return None
+    st = {k: v for k, v in it['stats'].items() if v and k not in ('enhanceFlatOnly', 'power')}
+    slot = it['dir'] if it['dir'] != 'AUXILIARY' else next(k for k in ('NECK', 'CLOAK', 'RING', 'EAR', 'ARTIFACT') if '_%s_' % k in i)
+    mains = [[k, num(v), num(round(v * M5, 1))] for k, v in st.items() if k in GI.FLAT]
+    subs = [[k, num(v)] for k, v in st.items() if k not in GI.FLAT]
+    used_stats.update(st)
+    return {'slot': L(GI.SLOT_KEY[slot]), 'tier': 'E1' if i in EPIC else 'T%d' % tier_of[i], 'mains': mains, 'subs': subs}
+for b_ in (fw, ph):
+    for d in b_['drops']:
+        iid = re.search(r'([A-Z0-9_]+)\.png$', d['icon']).group(1)
+        g_ = gear(iid)
+        if g_: d['gear'] = g_
+idx = {r[1]: r for r in __import__('csv').reader(io.open(os.path.join(ROOT, 'Player', 'Docs', 'Index', '01_release_skills.csv'), encoding='utf-8-sig'))}
+phx_src = read(os.path.join(ROOT, 'Serverless', 'tx_ops', 'phx.py'))
+exch = eval(re.search(r'^PHX_EXCHANGE\s*=\s*(\{.*?\n\})', phx_src, re.M | re.S).group(1))
+core = eval(re.search(r'^PHX_CORE_DROP\s*=\s*(\{.*\})', sv, re.M).group(1))
+for d in ph['drops']:
+    if d['icon'].endswith('CS_RUBY_PHOENIX_FEATHER.png'):
+        rows = []
+        for sid, (fe, co) in exch.items():
+            if sid not in idx: die('깃털 교환 스킬 %s 가 출시 인덱스에 없음' % sid)
+            rows.append({'grade': idx[sid][3], 'skill': L('skill.%s.name' % sid), 'feather': fe, 'core': co})
+        d['exch'] = {'title': L('dexui.src.exchange'), 'rows': rows, 'feather': L('item.name.CS_RUBY_PHOENIX_FEATHER'), 'core': L('item.name.CS_RUBY_PHOENIX_CORE')}
+if not os.path.exists(os.path.join(HERE, 'img', core['id'] + '.png')):   # 핵 조각 아이콘 = 게임 아이템 아이콘(PackAssets/ItemIcons)을 96px 로
+    from PIL import Image
+    Image.open(os.path.join(ROOT, 'Player', 'Assets', 'PackAssets', 'ItemIcons', core['id'] + '.png')).convert('RGBA').resize((96, 96), Image.LANCZOS).save(os.path.join(HERE, 'img', core['id'] + '.png'))
+ph['drops'].append({'icon': picon(core['id']), 'name': L('item.name.' + core['id']),
+                    'stagePct': [[s_, '%g' % (p_ * 100)] for s_, p_ in sorted(core['prob'].items())]})
+stat_lbl = {k: {lang: GI.strip_label(pack[lang].get(GI.STAT_KEY[k]) or pack['en'][GI.STAT_KEY[k]]) for lang in LANGS} for k in sorted(used_stats) if k in GI.STAT_KEY}
+if set(stat_lbl) != used_stats: die('능력치 이름 없음: %s' % (used_stats - set(stat_lbl)))
+
+out = {'langs': LANGS, 'labels': dict(LABELS, soon=L('bossraid.fw.soon'), stat=stat_lbl, pct=sorted(GI.PCT)), 'bosses': bosses}
 with io.open(os.path.join(HERE, 'bosses.js'), 'w', encoding='utf-8', newline='\n') as f:
     f.write('/* 생성 파일 — _gen_bosses.py 로 만든다. 손으로 고치지 않는다. */\nwindow.BOSS_RAID = ')
     f.write(json.dumps(out, ensure_ascii=False, separators=(',', ':')))
