@@ -4,7 +4,7 @@
    언어 = 지구본 계열(?hl= · localStorage globeLang · 브라우저 언어). */
 (function () {
   // ▼ 서버 주소 — 지금은 테스트 서버. live 로 옮길 때 이 한 줄만 바꾼다(live = https://2tyrh0141d.execute-api.ap-northeast-2.amazonaws.com/prod).
-  var API_BASE = 'https://uwpaalwrka.execute-api.ap-northeast-2.amazonaws.com/prod';
+  var API_BASE = 'https://2tyrh0141d.execute-api.ap-northeast-2.amazonaws.com/prod';   // live(1217)
   var IS_TEST = API_BASE.indexOf('uwpaalwrka') >= 0;
   // 공개용 웹 설정(게임 google-services.json 의 프로젝트·API 키와 같은 값 — 비밀 값 아님). 서비스 계정·비밀 키는 웹에 두지 않는다.
   var FB_VER = '10.14.1';
@@ -63,7 +63,9 @@
   // ── 서버
   function fetchDashboard(user, forceFresh) {
     return user.getIdToken(!!forceFresh).then(function (tok) {
-      return fetch(API_BASE + '/web-dashboard', { headers: { Authorization: 'Bearer ' + tok }, cache: 'no-store' });
+      var gid = params.get('id');   // 유토비트 계정에 연결된 게임 계정 하나(여러 개 중) — /utobit 이 연결 여부를 확인한다
+      var url = gid ? API_BASE + '/utobit?op=game&game=player&id=' + encodeURIComponent(gid) : API_BASE + '/web-dashboard';
+      return fetch(url, { headers: { Authorization: 'Bearer ' + tok }, cache: 'no-store' });
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j }; });
     });

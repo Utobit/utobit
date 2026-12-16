@@ -161,6 +161,12 @@
     .ranks .who small { display: block; margin-top: 1px; font-size: 11px; color: var(--dim); }
     .ranks .sc { font-size: 13px; font-weight: 700; color: var(--cyan); font-variant-numeric: tabular-nums; }
 
+    /* 유저 버튼(랭킹 막대 왼쪽) — 유토비트 계정 로그인·내 계정·게시판(../../assets/ub/ub.js) */
+    .ubuser { top: max(16px, env(safe-area-inset-top)); right: 124px; width: 44px; height: 44px; padding: 0; cursor: pointer; color: var(--text);
+      display: flex; align-items: center; justify-content: center; transition: border-color .15s; font: 700 16px/1 Inter, "Noto Sans KR", sans-serif; }
+    .ubuser svg { width: 20px; height: 20px; fill: currentColor; }
+    .ubuser.in { color: var(--gold); }
+    .ubuser:hover, .ubuser[aria-expanded="true"] { border-color: var(--line-strong); }
     /* 랭킹 막대(햄버거 왼쪽) — 누르면 랭킹 서랍. 햄버거 = 서버 범람 게이트 목록 */
     .rankbar { top: max(16px, env(safe-area-inset-top)); right: 72px; width: 44px; height: 44px; padding: 0; cursor: pointer; color: var(--text);
       display: flex; align-items: center; justify-content: center; transition: border-color .15s; }
@@ -372,6 +378,7 @@
     @media (max-width: 560px) {
       .burger { right: 16px; }
       .rankbar { right: 68px; }
+      .ubuser { right: 120px; }
       .bmenu { right: 16px; }
       .drawer { left: 16px; right: 16px; width: auto; bottom: 16px; z-index: 6; }
       .brand { left: 16px; }
@@ -426,6 +433,7 @@
     </div>
   </div>
 
+  <button class="hud glass ubuser" id="ubUser"></button>
   <button class="hud glass rankbar" id="rankbar" type="button" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="12" width="5.4" height="9.5" rx="1.2"/><rect x="9.3" y="4" width="5.4" height="17.5" rx="1.2"/><rect x="16.1" y="8.5" width="5.4" height="13" rx="1.2"/></svg></button>
   <button class="hud glass burger" id="burger" type="button" aria-expanded="false"><i></i><i></i><i></i></button>
   <div class="hud glass bmenu" id="bmenu" hidden>
@@ -1622,5 +1630,7 @@
   }
 })();
 </script>
+<script src="../../assets/ub/ub_i18n.js"></script>
+<script src="../../assets/ub/ub.js"></script>
 </body>
 </html>

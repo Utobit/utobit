@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>UTOBIT</title>
+<meta name="theme-color" content="#05030f">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+KR:wght@400;700;900&family=Noto+Sans+JP:wght@400;700&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../player/globe/contents/contents.css">
+<link rel="stylesheet" href="../assets/ub/ub_page.css">
+</head>
+<body>
+<!-- 유토비트 계정 — 가입(닉네임) · 연결된 게임 계정(여러 개, 원정대처럼) · 닉네임 변경. 2026-12-17 -->
+<h1 id="title"></h1>
+<main id="view"></main>
+<script src="../assets/ub/ub_i18n.js"></script>
+<script src="../assets/ub/ub.js"></script>
+<script>
+(function () {
+  var t = UB.t, view = document.getElementById('view');
+  document.documentElement.lang = UB.lang; if (UB.lang === 'ar') document.documentElement.dir = 'rtl';
+  document.getElementById('title').textContent = t('account'); document.title = t('account') + ' — UTOBIT';
+  var hl = UB.lang === 'en' ? '' : '&hl=' + encodeURIComponent(UB.lang);
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function errText(m) { return { nick_taken: t('eNickTaken'), nick_format: t('eNickFormat'), nick_reserved: t('eNickReserved'), nick_cooldown: t('eNickCool'), guest_account: t('eGuest') }[m] || t('eServer'); }
+  function nickForm(label, op, done) {
+    var b = el('div', 'box'); b.appendChild(el('h2', null, label));
+    var l = el('label', 'l', t('nick')); var i = el('input', 'f'); i.maxLength = 16; i.autocomplete = 'off'; l.appendChild(i); b.appendChild(l);
+    b.appendChild(el('p', 'hint', t('nickHint')));
+    var e = el('p', 'err'); e.hidden = true; b.appendChild(e);
+    var r = el('div', 'row'); var s = el('button', 'btn', op === 'create' ? t('create') : t('save')); s.type = 'button'; r.appendChild(s); b.appendChild(r);
+    s.onclick = function () {
+      s.disabled = true; e.hidden = true;
+      UB.api('', { body: { op: op, nick: i.value } }).then(function (j) {
+        s.disabled = false;
+        if (j.ok) { UB.refresh().then(done); } else { e.textContent = errText(j.message); e.hidden = false; }
+      }, function () { s.disabled = false; e.textContent = t('eServer'); e.hidden = false; });
+    };
+    return b;
+  }
+  function draw() {
+    view.textContent = '';
+    var u = UB.user(), me = UB.me();
+    if (!u) {
+      var b = el('div', 'box'); b.appendChild(el('p', 'note', t('createDesc')));
+      var r = el('div', 'row'); var g = el('button', 'btn', t('google')); g.type = 'button'; g.onclick = function () { UB.signIn().catch(function () {}); };
+      r.appendChild(g); b.appendChild(r); view.appendChild(b); return;
+    }
+    if (!me) { view.appendChild(el('p', 'note', t('loading'))); return; }
+    if (me.error) { view.appendChild(el('p', 'err', errText(me.error))); return; }
+    if (!me.account) {
+      var c = nickForm(t('createTitle'), 'create', draw); c.insertBefore(el('p', 'note', t('createDesc')), c.children[1]); view.appendChild(c); return;
+    }
+    var head = el('div', 'box'); head.appendChild(el('h2', null, t('account')));
+    head.appendChild(el('p', null, me.account.nick)).style.cssText = 'font-size:22px;font-weight:800';
+    var rr = el('div', 'row'); var cn = el('button', 'btn sm', t('changeNick')); cn.type = 'button'; rr.appendChild(cn);
+    var lo = el('button', 'btn sm', t('logout')); lo.type = 'button'; lo.onclick = function () { UB.signOut(); }; rr.appendChild(lo);
+    head.appendChild(rr); view.appendChild(head);
+    var slot = el('div'); view.appendChild(slot);
+    cn.onclick = function () { slot.textContent = ''; slot.appendChild(nickForm(t('changeNick'), 'nick', draw)); };
+
+    var gb = el('div', 'box'); gb.appendChild(el('h2', null, t('games')));
+    (me.games || []).forEach(function (g) {
+      var row = el('div', 'game'), left = el('div');
+      if (g.gone) { left.appendChild(el('b', null, t('gone'))); row.appendChild(left); gb.appendChild(row); return; }
+      left.appendChild(el('b', null, (g.nick || '') + '  Lv.' + (g.level || 1)));
+      left.appendChild(el('small', null, 'Player : Final Raid · ' + t('power') + ' ' + (g.power || 0).toLocaleString() + ' · ' + (g.grade || 'F')));
+      row.appendChild(left);
+      var a = el('a', 'btn sm', t('view')); a.href = '../player/dashboard/?id=' + encodeURIComponent(g.id) + hl; row.appendChild(a);
+      gb.appendChild(row);
+    });
+    if (!(me.games || []).length) gb.appendChild(el('p', 'note', t('noGames')));
+    gb.appendChild(el('p', 'hint', t('linkSoon')));
+    view.appendChild(gb);
+  }
+  draw(); UB.onChange(draw);
+})();
+</script>
+</body>
+</html>

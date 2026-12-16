@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>UTOBIT</title>
+<meta name="theme-color" content="#05030f">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+KR:wght@400;700;900&family=Noto+Sans+JP:wght@400;700&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../player/globe/contents/contents.css">
+<link rel="stylesheet" href="../assets/ub/ub_page.css">
+</head>
+<body>
+<!-- 유토비트 게시판 — 글 목록 공개, 글쓰기 = 유토비트 계정 닉네임으로. 2026-12-17 -->
+<h1 id="title"></h1>
+<div class="tabs" id="tabs"></div>
+<main id="view"></main>
+<script src="../assets/ub/ub_i18n.js"></script>
+<script src="../assets/ub/ub.js"></script>
+<script>
+(function () {
+  var t = UB.t, view = document.getElementById('view'), tabs = document.getElementById('tabs');
+  document.documentElement.lang = UB.lang; if (UB.lang === 'ar') document.documentElement.dir = 'rtl';
+  document.getElementById('title').textContent = t('board'); document.title = t('board') + ' — UTOBIT';
+  var BOARDS = [['free', t('boardFree')], ['player', 'Player : Final Raid']];
+  var q = new URLSearchParams(location.search), board = q.get('b') === 'player' ? 'player' : 'free';
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function when(s) { try { return new Intl.DateTimeFormat(UB.lang, { dateStyle: 'medium', timeStyle: 'short', numberingSystem: 'latn' }).format(new Date(s * 1000)); } catch (e) { return new Date(s * 1000).toISOString().slice(0, 16).replace('T', ' '); } }
+  BOARDS.forEach(function (b) {
+    var x = el('button', 'btn sm', b[1]); x.type = 'button'; x.setAttribute('aria-pressed', b[0] === board ? 'true' : 'false');
+    x.onclick = function () { board = b[0]; Array.prototype.forEach.call(tabs.children, function (c) { c.setAttribute('aria-pressed', 'false'); }); x.setAttribute('aria-pressed', 'true'); load(); };
+    tabs.appendChild(x);
+  });
+  var writeBox = el('div', 'box'), listBox = el('div', 'box'), posts = [], last = null;
+  function drawWrite() {
+    writeBox.textContent = '';
+    var u = UB.user(), me = UB.me();
+    if (!u) { writeBox.appendChild(el('p', 'note', t('loginToWrite'))); var g = el('button', 'btn', t('google')); g.type = 'button'; g.style.marginTop = '10px'; g.onclick = function () { UB.signIn().catch(function () {}); }; writeBox.appendChild(g); return; }
+    if (!me || me.error) return;
+    if (!me.account) { writeBox.appendChild(el('p', 'note', t('needAccount'))); var a = el('a', 'btn', t('createTitle')); a.href = '../account/' + location.search; a.style.marginTop = '10px'; writeBox.appendChild(a); return; }
+    writeBox.appendChild(el('h2', null, t('write') + ' · ' + me.account.nick));
+    var ti = el('input', 'f'); ti.maxLength = 60; ti.placeholder = t('title'); writeBox.appendChild(ti);
+    var bo = el('textarea', 'f'); bo.maxLength = 2000; bo.placeholder = t('body'); writeBox.appendChild(bo);
+    var er = el('p', 'err'); er.hidden = true; writeBox.appendChild(er);
+    var r = el('div', 'row'), s = el('button', 'btn', t('submit')); s.type = 'button'; r.appendChild(s); writeBox.appendChild(r);
+    s.onclick = function () {
+      if (!ti.value.trim() || !bo.value.trim()) { er.textContent = t('eEmpty'); er.hidden = false; return; }
+      s.disabled = true; er.hidden = true;
+      UB.api('', { body: { op: 'post', board: board, title: ti.value, body: bo.value } }).then(function (j) {
+        s.disabled = false;
+        if (j.ok) { ti.value = ''; bo.value = ''; load(); } else { er.textContent = j.message === 'too_fast' ? t('eTooFast') : j.message === 'empty' ? t('eEmpty') : t('eServer'); er.hidden = false; }
+      }, function () { s.disabled = false; er.textContent = t('eServer'); er.hidden = false; });
+    };
+  }
+  function drawList() {
+    listBox.textContent = '';
+    if (!posts.length) { listBox.appendChild(el('p', 'note', t('empty'))); return; }
+    posts.forEach(function (p) {
+      var d = el('div', 'post'); d.appendChild(el('h3', null, p.title));
+      d.appendChild(el('div', 'meta', p.nick + ' · ' + when(p.at)));
+      d.appendChild(el('p', null, p.body));
+      if (p.mine) { var x = el('button', 'btn sm', t('del')); x.type = 'button'; x.style.marginTop = '8px';
+        x.onclick = function () { x.disabled = true; UB.api('', { body: { op: 'delpost', board: board, pid: p.pid } }).then(load); }; d.appendChild(x); }
+      listBox.appendChild(d);
+    });
+    if (last && last.length >= 30) { var m = el('button', 'btn sm', t('more')); m.type = 'button'; m.style.marginTop = '10px'; m.onclick = function () { load(posts[posts.length - 1].pid); }; listBox.appendChild(m); }
+  }
+  function load(before) {
+    if (!before) { posts = []; listBox.textContent = ''; listBox.appendChild(el('p', 'note', t('loading'))); }
+    UB.api('?op=posts&board=' + board + (before ? '&before=' + before : '')).then(function (j) {
+      last = j.posts || []; posts = posts.concat(last); drawList();
+    }, function () { listBox.textContent = ''; listBox.appendChild(el('p', 'err', t('eServer'))); });
+  }
+  view.appendChild(writeBox); view.appendChild(listBox);
+  drawWrite(); load();
+  var wasIn = null;
+  UB.onChange(function (u) { drawWrite(); var now = !!u; if (now !== wasIn) { wasIn = now; load(); } });   // 로그인 상태가 바뀔 때만 다시 읽는다(내 글 표시)
+})();
+</script>
+</body>
+</html>
