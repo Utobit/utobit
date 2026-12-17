@@ -255,6 +255,8 @@
     .bossm .bml { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 3px; white-space: nowrap; text-align: center;
       font-size: 12px; font-weight: 700; color: #e6f4ff; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
     .bossm .bml small { display: block; font-size: 11px; font-weight: 400; color: #9fd0ff; }
+    .bossm.soon .img { filter: saturate(.75); box-shadow: 0 0 8px rgba(150, 160, 190, .55); }
+    .bossm.soon .bml small { color: #b8c0d4; }
     .mapboxgl-popup-content { background: rgba(18, 12, 42, .96); color: var(--text); border: 1px solid var(--line-strong); border-radius: 12px;
       padding: 12px 34px 12px 14px; box-shadow: 0 10px 34px rgba(0, 0, 0, .5); font: inherit; }
     .mapboxgl-popup-tip { border-top-color: rgba(18, 12, 42, .96) !important; border-bottom-color: rgba(18, 12, 42, .96) !important; }
@@ -491,6 +493,7 @@
 <script src="guide.js?v=1008"></script>
 <script src="dl10k.js?v=2"></script>
 <script src="dl5k.js?v=3"></script>
+<script src="contents/boss-raid/bosses.js?v=20261218"></script>
 <script>
 (function () {
   'use strict';
@@ -1424,13 +1427,42 @@
     .concat(PHX_FIELD ? [{ id: 'BOSS_RUBY_PHOENIX', lat: PHX_FIELD.lat, lng: PHX_FIELD.lng, level: 240, face: 'contents/boss-raid/img/ruby-phoenix_face.png', ring: '#ff8a7a',
       name: function () { return PHX_NAME[LANG] || PHX_NAME.en; }, loc: function () { return PHX_LOC[LANG] || PHX_LOC.en; } }] : []),
     bossMarkers = [], bossPopup = null, bossZoomHooked = false;
+  // 1218 마스터("웹 보이게 하라는 건 지구본에 보이게 하라는거지" / "설정에 맞춰서 적합한 지역에 꽂으면 된다"): 데모가 끝난 보스레이드 12종 + 월드레이드 창염룡 = '준비중' 표식.
+  //  ★ 좌표표 = RAID_FIELDS_SOON (게임 쪽 필드를 둘 때 같은 값을 쓴다). 이름·레벨·'준비중' = contents/boss-raid/bosses.js(게임 언어팩, 17개 언어). 얼굴 = 컨텐츠 안내 카드 그림을 자른 것.
+  var RAID_FIELDS_SOON = [
+    { id: 'network-system',      lat: 39.0438,  lng: -77.4874 },   // 미국 애슈번 — 세계 최대 데이터센터 밀집지(회로·중계 큐브 설정)
+    { id: 'world-serpent',       lat: 45.4380,  lng: 12.3358 },    // 이탈리아 베네치아 — 물에 잠긴 길과 다리, '도시의 혈관'인 운하
+    { id: 'world-tree-guardian', lat: 13.4349,  lng: 103.8890 },   // 캄보디아 타 프롬 — 나무뿌리가 사원을 뚫고 되찾은 성역
+    { id: 'dimension-shard',     lat: 22.3193,  lng: 114.1694 },   // 홍콩 몽콕 — 겹겹이 겹친 거리 풍경(어긋난 차원 파편)
+    { id: 'titan-trace',         lat: 29.9792,  lng: 31.1342 },    // 이집트 기자 — 모래빛 거석과 사라진 거신의 흔적
+    { id: 'eclipse-servant',     lat: 19.6925,  lng: -98.8438 },   // 멕시코 테오티우아칸 — 해·달 피라미드의 의식 제단
+    { id: 'angel',               lat: 34.0537,  lng: -118.2428 },  // 미국 로스앤젤레스 — '천사의 도시', 고층 건물 사이 심판정
+    { id: 'thunder-sword-god',   lat: 37.5512,  lng: 126.9882 },   // 서울 남산 — 컨셉 그림 배경의 남산타워, 비 내리는 옥상
+    { id: 'transcendent',        lat: 29.3249,  lng: 110.4344 },   // 중국 장자제 — 공중에 떠 있는 듯한 바위산(중력이 멈춘 도시)
+    { id: 'savior-778',          lat: 51.4045,  lng: 30.0542 },    // 우크라이나 프리피야트 — 멸망한 도시에 남은 마지막 방어선
+    { id: 'dimension-manifest',  lat: 32.2949,  lng: -64.7814 },   // 버뮤다 — 버뮤다 삼각지대, 세 공간이 이어진 차원 교차점
+    { id: 'eclipse-system',      lat: -22.9087, lng: -68.1997 },   // 칠레 아타카마 — 천문대가 모인 하늘 관측지(인공 일식 설비)
+    { id: 'spearflame-dragon',   lat: 19.4069,  lng: -155.2834, world: true }   // 미국 하와이 킬라우에아 — 화산 암반·용암(창염룡 전장 '화산 암반')
+  ];
+  (function () {
+    var D = window.BOSS_RAID; if (!D) return;
+    function tx(o) { return o ? (o[LANG] || o.en || '') : ''; }
+    RAID_FIELDS_SOON.forEach(function (f) {
+      var src = f.world ? (D.worldRaid || []) : D.bosses, b = src.filter(function (x) { return x.id === f.id; })[0]; if (!b) return;
+      var lv = f.world ? 0 : parseInt(String(b.lv || '').replace(/[^0-9~].*$/, ''), 10) || 0;
+      BOSSES.push({ id: f.id, lat: f.lat, lng: f.lng, level: lv, soon: true, world: !!f.world, ring: '#8d97ad',
+        face: f.world ? 'contents/boss-raid/' + b.face : 'contents/boss-raid/img/globe/' + f.id + '.jpg',
+        name: function () { return tx(b.name); }, loc: function () { return ''; },
+        title: function () { return f.world ? tx(D.labels.worldRaid) : T.brTitle; }, state: function () { return tx(D.labels.soon); } });
+    });
+  })();
   function openBoss(b) {
     userTouched = true;
     if (bossPopup) { bossPopup.remove(); bossPopup = null; }
     var box = el('div', 'gpop');
-    box.appendChild(el('b', null, T.brTitle + ' · ' + b.name() + ' Lv.' + b.level));
+    box.appendChild(el('b', null, (b.title ? b.title() : T.brTitle) + ' · ' + b.name() + (b.level ? ' Lv.' + b.level : '')));
     if (b.loc()) box.appendChild(el('span', null, b.loc()));
-    box.appendChild(el('em', null, T.brSoon));
+    box.appendChild(el('em', null, b.state ? b.state() : T.brSoon));
     if (map) {
       map.flyTo({ center: [b.lng, b.lat], zoom: 9, duration: still ? 0 : 3000, essential: true });
       bossPopup = new mapboxgl.Popup({ offset: 40, maxWidth: '280px' }).setLngLat([b.lng, b.lat]).setDOMContent(box).addTo(map);
@@ -1441,7 +1473,8 @@
     BOSSES.forEach(function (b) {
       var d = el('div', 'bossm'); d.style.setProperty('z-index', '39', 'important');
       var im = el('i', 'img'); if (b.face) { im.style.backgroundImage = 'url(' + b.face + ')'; im.style.borderColor = b.ring; } d.appendChild(im);
-      var l = el('div', 'bml', b.name() + ' Lv.' + b.level); l.appendChild(el('small', null, T.brTitle + ' · ' + T.brSoon)); d.appendChild(l);
+      var l = el('div', 'bml', b.name() + (b.level ? ' Lv.' + b.level : '')); l.appendChild(el('small', null, (b.title ? b.title() : T.brTitle) + ' · ' + (b.state ? b.state() : T.brSoon))); d.appendChild(l);
+      if (b.soon) d.classList.add('soon');
       d.addEventListener('click', function (e) { e.stopPropagation(); openBoss(b); });
       bossMarkers.push(new mapboxgl.Marker({ element: d, anchor: 'center' }).setLngLat([b.lng, b.lat]).addTo(map));
     });
