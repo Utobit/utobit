@@ -1414,13 +1414,22 @@
     placeBosses();
   }
   // 1028 마스터("웹페이지에도 서리늑대 얼굴 아이콘 배치"): 보스 레이드 고정 보스 — 게임 GeoLandmarks.FROSTWOLF_OSLO 와 같은 좌표. 서버 조회 없이 페이지가 그린다.
-  var BOSSES = [{ id: 'MON_FROST_WOLF', lat: 59.92630, lng: 10.70060, level: 40 }], bossMarkers = [], bossPopup = null, bossZoomHooked = false;
+  // 1218 마스터("홍옥새도 오슬로처럼 필드 구성하고 웹에 위치 잡아줘야함" / "서리늑대는 설정에 맞춘 지역에 그냥 꽂아놓은거야. 홍옥새도 설정에 맞춰서 적합한 지역에 꽂으면 된다"):
+  //  홍옥새 = 미국 피닉스(애리조나) 마거릿 T. 핸스 공원 — 도시 이름이 불사조이고 사막의 열기, 공원이 I-10 고속도로 위 덮개에 놓여 있어 설정('불탄 고가도로 위의 둥지')과 맞는다.
+  //  게임 쪽 GeoLandmarks 에 홍옥새 필드를 둘 때 같은 좌표를 쓴다. 이름 = 게임 언어팩(bosses.js 와 같은 값, 17개 언어). 얼굴 = 게임 보스레이드 탭 그림(Resources/MonsterFaces/BOSS_RUBY_PHOENIX).
+  var PHX_FIELD = { lat: 33.46080, lng: -112.07560 };
+  var PHX_LOC = {"ko": "피닉스 · 실시간 2~4인 파티 레이드", "en": "Phoenix · Live 2–4 player party raid", "ja": "フェニックス · リアルタイム2〜4人パーティーレイド", "zh-Hans": "菲尼克斯 · 实时2~4人组队突袭", "zh-Hant": "鳳凰城 · 即時2~4人組隊突襲", "de": "Phoenix · Live-Raid für 2–4 Spieler", "fr": "Phoenix · Raid de groupe en direct de 2 à 4 joueurs", "es": "Phoenix · Incursión en grupo en vivo de 2 a 4 jugadores", "it": "Phoenix · Incursione di gruppo dal vivo per 2-4 giocatori", "pt": "Phoenix · Incursão em grupo ao vivo para 2 a 4 jogadores", "pl": "Phoenix · Rajd drużynowy na żywo dla 2–4 graczy", "ru": "Финикс · Рейд группы из 2–4 игроков в реальном времени", "tr": "Phoenix · 2-4 kişilik canlı grup baskını", "vi": "Phoenix · Đột kích tổ đội 2–4 người theo thời gian thực", "id": "Phoenix · Raid party 2–4 pemain secara langsung", "th": "ฟีนิกซ์ · เรดปาร์ตี้ 2–4 คนแบบเรียลไทม์", "ar": "فينيكس · غارة جماعية مباشرة من 2 إلى 4 لاعبين"};
+  var PHX_NAME = {"ko": "홍옥새", "en": "Ruby Phoenix", "ja": "紅玉鳥", "zh-Hans": "红玉鸟", "zh-Hant": "紅玉鳥", "de": "Rubinphönix", "fr": "Phénix rubis", "es": "Fénix rubí", "it": "Fenice rubino", "pt": "Fênix rubi", "pl": "Rubinowy feniks", "ru": "Рубиновый феникс", "tr": "Yakut Anka", "vi": "Hồng Ngọc Điểu", "id": "Phoenix Rubi", "th": "นกทับทิม", "ar": "العنقاء الياقوتية"};
+  var BOSSES = [{ id: 'MON_FROST_WOLF', lat: 59.92630, lng: 10.70060, level: 40, name: function () { return T.brName; }, loc: function () { return T.brLoc; } }]
+    .concat(PHX_FIELD ? [{ id: 'BOSS_RUBY_PHOENIX', lat: PHX_FIELD.lat, lng: PHX_FIELD.lng, level: 240, face: 'contents/boss-raid/img/ruby-phoenix_face.png', ring: '#ff8a7a',
+      name: function () { return PHX_NAME[LANG] || PHX_NAME.en; }, loc: function () { return PHX_LOC[LANG] || PHX_LOC.en; } }] : []),
+    bossMarkers = [], bossPopup = null, bossZoomHooked = false;
   function openBoss(b) {
     userTouched = true;
     if (bossPopup) { bossPopup.remove(); bossPopup = null; }
     var box = el('div', 'gpop');
-    box.appendChild(el('b', null, T.brTitle + ' · ' + T.brName + ' Lv.' + b.level));
-    box.appendChild(el('span', null, T.brLoc));
+    box.appendChild(el('b', null, T.brTitle + ' · ' + b.name() + ' Lv.' + b.level));
+    if (b.loc()) box.appendChild(el('span', null, b.loc()));
     box.appendChild(el('em', null, T.brSoon));
     if (map) {
       map.flyTo({ center: [b.lng, b.lat], zoom: 9, duration: still ? 0 : 3000, essential: true });
@@ -1431,8 +1440,8 @@
     if (!map || !mapReady || bossMarkers.length) return;
     BOSSES.forEach(function (b) {
       var d = el('div', 'bossm'); d.style.setProperty('z-index', '39', 'important');
-      d.appendChild(el('i', 'img'));
-      var l = el('div', 'bml', T.brName + ' Lv.' + b.level); l.appendChild(el('small', null, T.brTitle + ' · ' + T.brSoon)); d.appendChild(l);
+      var im = el('i', 'img'); if (b.face) { im.style.backgroundImage = 'url(' + b.face + ')'; im.style.borderColor = b.ring; } d.appendChild(im);
+      var l = el('div', 'bml', b.name() + ' Lv.' + b.level); l.appendChild(el('small', null, T.brTitle + ' · ' + T.brSoon)); d.appendChild(l);
       d.addEventListener('click', function (e) { e.stopPropagation(); openBoss(b); });
       bossMarkers.push(new mapboxgl.Marker({ element: d, anchor: 'center' }).setLngLat([b.lng, b.lat]).addTo(map));
     });

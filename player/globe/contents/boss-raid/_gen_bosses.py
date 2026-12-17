@@ -216,7 +216,15 @@ ph['drops'].append({'icon': picon(core['id']), 'name': L('item.name.' + core['id
 stat_lbl = {k: {lang: GI.strip_label(pack[lang].get(GI.STAT_KEY[k]) or pack['en'][GI.STAT_KEY[k]]) for lang in LANGS} for k in sorted(used_stats) if k in GI.STAT_KEY}
 if set(stat_lbl) != used_stats: die('능력치 이름 없음: %s' % (used_stats - set(stat_lbl)))
 
-out = {'langs': LANGS, 'labels': dict(LABELS, soon=L('bossraid.fw.soon'), stat=stat_lbl, pct=sorted(GI.PCT)), 'bosses': bosses}
+# 1218 마스터 "창염룡도 월드레이드에 준비중으로 얼굴 띄워놔라": 월드레이드 칸(준비중) — 이름 = 게임 언어팩 wr2.title·wr2.boss_name(17개 언어).
+#  그림 = 1210 모델 화면(Feedback/worldraid2_model_1210/after_model/01_model_front.png)을 잘라 img/ 에 둔 것(얼굴 192px · 카드 680×380).
+world_raid = [{'id': 'spearflame-dragon', 'name': L('wr2.boss_name'), 'open': False,
+               'face': 'img/spearflame-dragon_face.png', 'art': 'img/spearflame-dragon.jpg'}]
+for w_ in world_raid:
+    for k_ in ('face', 'art'):
+        if not os.path.exists(os.path.join(HERE, w_[k_])): die('월드레이드 그림 없음: ' + w_[k_])
+out = {'langs': LANGS, 'labels': dict(LABELS, soon=L('bossraid.fw.soon'), stat=stat_lbl, pct=sorted(GI.PCT), worldRaid=L('wr2.title')),
+       'bosses': bosses, 'worldRaid': world_raid}
 with io.open(os.path.join(HERE, 'bosses.js'), 'w', encoding='utf-8', newline='\n') as f:
     f.write('/* 생성 파일 — _gen_bosses.py 로 만든다. 손으로 고치지 않는다. */\nwindow.BOSS_RAID = ')
     f.write(json.dumps(out, ensure_ascii=False, separators=(',', ':')))
