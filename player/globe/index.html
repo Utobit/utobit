@@ -172,6 +172,15 @@
     .rankbar { top: max(16px, env(safe-area-inset-top)); right: 72px; width: 44px; height: 44px; padding: 0; cursor: pointer; color: var(--text);
       display: flex; align-items: center; justify-content: center; transition: border-color .15s; }
     .rankbar svg { width: 20px; height: 20px; fill: currentColor; }
+    /* 1219 마스터("웹 지도에 범람게이트 표시를 on/off버튼을 둬서 기본 off로 두자"): 범람 게이트 표식 켜기/끄기 — 기본 꺼짐 */
+    .floodtg { top: max(16px, env(safe-area-inset-top)); right: 176px; width: 44px; height: 44px; padding: 0; cursor: pointer; color: var(--text);
+      display: flex; align-items: center; justify-content: center; transition: border-color .15s, color .15s; }
+    .floodtg svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+    .floodtg[aria-pressed="false"] { color: var(--muted, #7f8aa3); }
+    .floodtg[aria-pressed="false"] .off { display: inline; }
+    .floodtg .off { display: none; }
+    .floodtg[aria-pressed="true"] { color: var(--gold); border-color: var(--line-strong); }
+    .floodtg:hover { border-color: var(--line-strong); }
     /* 햄버거 메뉴(범람 게이트 · 시스템 안내서) */
     .bmenu { top: max(70px, calc(env(safe-area-inset-top) + 58px)); right: 20px; width: 220px; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
     .bmenu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; border: 0; border-radius: 9px; background: transparent;
@@ -382,6 +391,7 @@
       .burger { right: 16px; }
       .rankbar { right: 68px; }
       .ubuser { right: 120px; }
+      .floodtg { right: 172px; }
       .bmenu { right: 16px; }
       .drawer { left: 16px; right: 16px; width: auto; bottom: 16px; z-index: 6; }
       .brand { left: 16px; }
@@ -438,6 +448,7 @@
 
   <button class="hud glass ubuser" id="ubUser"></button>
   <button class="hud glass rankbar" id="rankbar" type="button" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="12" width="5.4" height="9.5" rx="1.2"/><rect x="9.3" y="4" width="5.4" height="17.5" rx="1.2"/><rect x="16.1" y="8.5" width="5.4" height="13" rx="1.2"/></svg></button>
+  <button class="hud glass floodtg" id="floodtg" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="6.2" ry="8.6"/><ellipse cx="12" cy="12" rx="2.6" ry="4.4"/><path class="off" d="M4 4l16 16"/></svg></button>
   <button class="hud glass burger" id="burger" type="button" aria-expanded="false"><i></i><i></i><i></i></button>
   <div class="hud glass bmenu" id="bmenu" hidden>
     <button type="button" id="m-gates"><i></i><span data-t="gTitle"></span></button>
@@ -1198,6 +1209,7 @@
 
   // ── 서버 범람 게이트: 지구 위 표식 + 햄버거 목록. 누르면 그 자리로 날아가고, 게임에서 연 지구본(계정 키 보유)이면 내 게이트 목록에 등록한다 ──
   var CITY_EN = { '뉴욕': 'New York', '도쿄': 'Tokyo', '파리': 'Paris', '서울': 'Seoul', '두바이': 'Dubai' };
+  var floodOn = false;   // 1219 마스터: 범람 게이트 표식 기본 꺼짐(오른쪽 위 버튼으로 켬)
   var gateKey = params.get('k') || '', floods = null, floodMe = '', floodMarkers = [], floodPopup = null, claimed = {};
   try { if (gateKey) localStorage.setItem('globeKey', gateKey); else gateKey = localStorage.getItem('globeKey') || ''; } catch (e) {}
   if (params.has('k')) {                          // 키는 주소에 남기지 않는다(주소를 공유해도 계정이 따라가지 않게)
@@ -1279,7 +1291,7 @@
       who.appendChild(sm);
       b.appendChild(who);
       b.appendChild(el('span', claimed[g.id] != null ? 'st ok' : 'st', claimed[g.id] != null ? T.gDone : ''));
-      b.addEventListener('click', function () { openGate(g); });
+      b.addEventListener('click', function () { if (!floodOn) $('floodtg').click(); openGate(g); });   // 목록에서 고르면 표식도 켠다
       box.appendChild(b);
     });
     if (gateBand < 0 && shown > PER_BAND) box.appendChild(el('div', 'msg', '+' + (shown - PER_BAND)));
@@ -1338,7 +1350,7 @@
   }
   function syncGateLayer() {
     if (!map || !mapReady || !map.getLayer('flood-gates')) return;
-    map.setLayoutProperty('flood-gates', 'visibility', document.body.classList.contains('hunter') ? 'none' : 'visible');
+    map.setLayoutProperty('flood-gates', 'visibility', document.body.classList.contains('hunter') || !floodOn ? 'none' : 'visible');
     map.setFilter('flood-gates', gateBand >= 0 ? ['==', ['get', 'band'], gateBand] : null);   // 1010: 고른 레벨대 밖 표식은 숨김
   }
   function placeGateMarkers() {
@@ -1625,6 +1637,13 @@
 
   $('rankbar').setAttribute('aria-label', T.rankOpen);
   $('rankbar').addEventListener('click', function () { toggleDrawer(); });
+  $('floodtg').setAttribute('aria-label', T.gTitle); $('floodtg').title = T.gTitle;
+  $('floodtg').addEventListener('click', function () {
+    floodOn = !floodOn;
+    $('floodtg').setAttribute('aria-pressed', floodOn ? 'true' : 'false');
+    if (!floodOn) { if (floodPopup) { floodPopup.remove(); floodPopup = null; } markSelGate(null); }
+    syncGateLayer();
+  });
   $('burger').setAttribute('aria-label', T.menuOpen);
   $('burger').addEventListener('click', function () {
     if (!$('bmenu').hidden || !$('lmenu').hidden || !$('gdrawer').hidden || !$('guide').hidden) closeBurger(); else openBurgerPanel('bmenu');
