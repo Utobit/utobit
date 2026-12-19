@@ -7,8 +7,8 @@
    - 끌 때는 DL10K_ON = false. */
 (function () {
   'use strict';
-  var DL10K_ON = false;
-  var ICON = window.DL10K_ICON || '../assets/icon.jpg';
+  var DL10K_ON = true;   // 1219 켬 — Google Play 10K+ 확인, 마스터 "웹에도 1만다운로드 감사 걸어두고"
+  var ICON = window.DL10K_ICON || '../assets/thanks10k_icon.png';   // 코덱스 B안(리본 테 — A안 월계는 20,000 용)
   var STORE = 'https://play.google.com/store/apps/details?id=com.utobit.playerfinalraid';
   var STORE_IOS = 'https://apps.apple.com/app/id6829789163';
   var KEY = 'dl10kHide';   // localStorage: 숨김을 고른 날(YYYY-MM-DD)
@@ -68,8 +68,8 @@
       border-color:#f4cc89; box-shadow:inset 0 0 0 3px #130d22,0 0 18px #e5ae6538;
     }
     .dl10k-tile img {
-      width:39px; height:39px; box-sizing:border-box; object-fit:cover; border-radius:10px;
-      border:1px solid #e3bc7a; box-shadow:0 0 10px #9181ff66;
+      width:42px; height:42px; box-sizing:border-box; object-fit:contain;
+      filter:drop-shadow(0 0 6px #9181ff66);
     }
     .dl10k-tile b,.dl10k-num {
       font-family:Georgia,"Times New Roman",serif; font-weight:700; font-variant-numeric:lining-nums;
@@ -129,9 +129,8 @@
     }
     .dl10k-ico::after { inset:32px 8% 25px; border-color:#c090ff59; transform:rotate(16deg); }
     .dl10k-ico img {
-      display:block; box-sizing:border-box; width:94px; height:94px; object-fit:cover;
-      border-radius:21px; border:1px solid #ffe1a5; outline:1px solid #d3a86f69;
-      outline-offset:5px; box-shadow:0 0 34px #a984ff80;
+      display:block; box-sizing:border-box; width:112px; height:112px; object-fit:contain;
+      filter:drop-shadow(0 0 18px #a984ff80);
     }
     .dl10k-star {
       position:absolute; inset:0; pointer-events:none;
@@ -175,14 +174,14 @@
     @keyframes dl10k-stars { from { opacity:0; transform:scale(.91); } }
     @media (max-width:720px) {
       .dl10k-tile { width:88px; height:88px; gap:2px; }
-      .dl10k-tile img { width:32px; height:32px; border-radius:8px; }
+      .dl10k-tile img { width:35px; height:35px; }
       .dl10k-tile b { font-size:17px; }
       .dl10k-tile::before { inset:9px 8px auto; height:31px; }
     }
     @media (max-height:600px) {
       .dl10k-pop { padding-top:22px; }
       .dl10k-ico { height:110px; }
-      .dl10k-ico img { width:74px; height:74px; border-radius:17px; }
+      .dl10k-ico img { width:88px; height:88px; }
       .dl10k-num { font-size:clamp(46px,11vw,60px); }
       .dl10k-cta { margin-top:13px; }
     }
