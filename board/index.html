@@ -52,7 +52,7 @@
       s.disabled = true; er.hidden = true;
       UB.api('', { body: { op: 'post', board: board, title: ti.value, body: bo.value } }).then(function (j) {
         s.disabled = false;
-        if (j.ok) { ti.value = ''; bo.value = ''; load(); } else { er.textContent = j.message === 'too_fast' ? t('eTooFast') : j.message === 'empty' ? t('eEmpty') : j.message === 'need_game' ? t('eNeedGame') : t('eServer'); er.hidden = false; }
+        if (j.ok) { ti.value = ''; bo.value = ''; load(); } else { er.textContent = j.message === 'too_fast' ? t('eTooFast') : j.message === 'day_cap' ? t('eDayCap') : j.message === 'empty' ? t('eEmpty') : j.message === 'need_game' ? t('eNeedGame') : t('eServer'); er.hidden = false; }
       }, function () { s.disabled = false; er.textContent = t('eServer'); er.hidden = false; });
     };
   }
@@ -65,6 +65,10 @@
       d.appendChild(el('p', null, p.body));
       if (p.mine) { var x = el('button', 'btn sm', t('del')); x.type = 'button'; x.style.marginTop = '8px';
         x.onclick = function () { x.disabled = true; UB.api('', { body: { op: 'delpost', board: board, pid: p.pid } }).then(load); }; d.appendChild(x); }
+      else if (UB.user() && UB.me() && UB.me().account) {   // 신고(1221) — 계정당 한 번, 여러 명이 신고하면 자동 숨김
+        var rp = el('button', 'btn sm', t('report')); rp.type = 'button'; rp.style.marginTop = '8px';
+        rp.onclick = function () { rp.disabled = true; UB.api('', { body: { op: 'report', board: board, pid: p.pid } }).then(function (j) { if (j.ok) rp.textContent = t('reported'); else rp.disabled = false; }, function () { rp.disabled = false; }); };
+        d.appendChild(rp); }
       listBox.appendChild(d);
     });
     if (last && last.length >= 30) { var m = el('button', 'btn sm', t('more')); m.type = 'button'; m.style.marginTop = '10px'; m.onclick = function () { load(posts[posts.length - 1].pid); }; listBox.appendChild(m); }
