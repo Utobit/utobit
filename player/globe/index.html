@@ -460,6 +460,7 @@
     <button type="button" id="m-contents"><i class="sys"></i><span id="m-contents-lbl"></span></button>
     <button type="button" id="m-community"><i class="sys"></i><span data-t="community"></span></button>
     <button type="button" id="m-updates"><i class="sys"></i><span id="m-updates-lbl"></span></button>
+    <button type="button" id="m-dev"><i class="sys"></i><span id="m-dev-lbl"></span></button>
     <button type="button" id="m-lang"><i class="lang"></i><span data-t="langTitle"></span><em id="m-lang-cur"></em></button>
   </div>
   <div class="hud glass bmenu lmenu" id="lmenu" hidden></div>
@@ -1675,6 +1676,10 @@
   var UPDATES_LBL = {"ko": "업데이트", "en": "Updates", "ja": "アップデート", "zh-Hans": "更新公告", "zh-Hant": "更新公告", "de": "Aktualisierungen", "fr": "Mises à jour", "es": "Actualizaciones", "it": "Aggiornamenti", "pt": "Atualizações", "pl": "Aktualizacje", "ru": "Обновления", "tr": "Güncellemeler", "vi": "Cập nhật", "id": "Pembaruan", "th": "อัปเดต", "ar": "التحديثات"};
   $('m-updates-lbl').textContent = UPDATES_LBL[LANG] || UPDATES_LBL.en;
   $('m-updates').addEventListener('click', function () { closeBurger(); location.href = 'updates/?hl=' + LANG; });
+  // 1225 개발자 공간(자동 생성 묶음 — 손으로 고치지 않는다)
+  var DEV_LBL = {"ko": "개발자 공간", "en": "Developer Space", "ja": "開発者スペース", "zh-Hans": "开发者空间", "zh-Hant": "開發者空間", "de": "Entwicklerbereich", "fr": "Espace développeurs", "es": "Espacio de desarrollo", "it": "Spazio sviluppatori", "pt": "Espaço do desenvolvedor", "pl": "Strefa twórców", "ru": "Раздел разработчиков", "tr": "Geliştirici Alanı", "vi": "Góc nhà phát triển", "id": "Ruang Pengembang", "th": "พื้นที่ผู้พัฒนา", "ar": "ركن المطورين"};
+  $('m-dev-lbl').textContent = DEV_LBL[LANG] || DEV_LBL.en;
+  $('m-dev').addEventListener('click', function () { closeBurger(); location.href = 'dev/?hl=' + LANG; });
   // 언어 설정: 메뉴의 '언어' → 게임 제공 언어 목록. 고르면 기기에 저장하고 다시 불러온다(문구가 처음 한 번에 채워지는 구조)
   I18N.NAMES.forEach(function (p) {
     if (p[0] === LANG) $('m-lang-cur').textContent = p[1];
