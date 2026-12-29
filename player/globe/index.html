@@ -1491,9 +1491,38 @@
       d.addEventListener('click', function (e) { e.stopPropagation(); openBoss(b); });
       bossMarkers.push(new mapboxgl.Marker({ element: d, anchor: 'center' }).setLngLat([b.lng, b.lat]).addTo(map));
     });
+    if (!fbTimer) { fbTimer = setInterval(loadFieldBosses, 60000); loadFieldBosses(); }
     if (!bossZoomHooked) { bossZoomHooked = true; map.on('zoom', bossSize); }
     bossSize();
   }
+  /* 1230 마스터 "발견되면 지구본에 떠있게" / "지구본에 1마리는 항상 공개" — 뇌신의 환영. 목록·이름·언어 = 서버(/globe?bosses=1), 1분마다 다시 받는다. 자리 = 도시 중심. */
+  var fbMarkers = [], fbPopup = null;
+  function openFieldBoss(j, b) {
+    userTouched = true;
+    if (fbPopup) { fbPopup.remove(); fbPopup = null; }
+    var box = el('div', 'gpop');
+    box.appendChild(el('b', null, j.title)); box.appendChild(el('span', null, b.city)); box.appendChild(el('em', null, j.head));
+    map.flyTo({ center: [b.lng, b.lat], zoom: 9, duration: still ? 0 : 3000, essential: true });
+    fbPopup = new mapboxgl.Popup({ offset: 40, maxWidth: '280px' }).setLngLat([b.lng, b.lat]).setDOMContent(box).addTo(map);
+  }
+  function loadFieldBosses() {
+    if (!map || !mapReady || document.hidden) return;
+    fetch(apiBase + '/globe?bosses=1&lang=' + encodeURIComponent(LANG))
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (j) {
+        fbMarkers.forEach(function (m) { m.remove(); }); fbMarkers = [];
+        (j.rows || []).forEach(function (b) {
+          var d = el('div', 'bossm'); d.style.setProperty('z-index', '41', 'important');
+          var im = el('i', 'img'); im.style.backgroundImage = 'url(raijin_face.jpg)'; im.style.borderColor = '#b88cff'; d.appendChild(im);
+          var l = el('div', 'bml', j.title); l.appendChild(el('small', null, b.city)); d.appendChild(l);
+          d.addEventListener('click', function (e) { e.stopPropagation(); openFieldBoss(j, b); });
+          fbMarkers.push(new mapboxgl.Marker({ element: d, anchor: 'center' }).setLngLat([b.lng, b.lat]).addTo(map));
+        });
+        bossSize();
+      })
+      .catch(function () {});
+  }
+  var fbTimer = 0;
   function bossSize() {
     var px = Math.max(34, Math.min(84, 84 * Math.pow(2, (map.getZoom() - 5) * 0.6)));
     document.documentElement.style.setProperty('--bms', px.toFixed(0) + 'px');
