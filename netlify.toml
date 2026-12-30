@@ -89,3 +89,10 @@
   [headers.values]
     X-Robots-Tag = "noindex, nofollow, noarchive"
     Cache-Control = "no-cache"
+
+# /bid — 입찰알림시스템. 화면은 bid/, 자료는 netlify/functions/bid.mjs(Blobs). noindex
+[[headers]]
+  for = "/bid/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow, noarchive"
+    Cache-Control = "no-cache"

@@ -1,0 +1,93 @@
+﻿param([string]$Cmd = 'notify', [string]$Arg = '', [string]$My = '', [string]$Base = 'https://utobit.net')
+# 입찰알림시스템 PC 알림. install / url / notify / tray(작업표시줄 상주) / uninstall. 새 판이 있으면 서명을 확인하고 스스로 바꾼다.
+$V = 1
+$ErrorActionPreference = 'Stop'; [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
+$Dir = Join-Path $env:LOCALAPPDATA 'ipchal'; $Me = Join-Path $Dir 'bid.ps1'; $Task = '입찰알림'; $Url = "$Base/bid/"
+$Pub = '<RSAKeyValue><Modulus>w8xm5W4PkPM8SrsiIO5pOg0GuHIUh7+CdUmZuPCl6zBCjb5WkmK5MITwCdo47Iew80qaPJolph/9mJ2UMvwe/Reu1FC5J8fyeqUHvnjqgCYmK6tCErrTlgeRvdK4WzNFeDMRTafhgwdu1fdAg0hlYgoe0Y16SMSKCGEZFxIf0i6rrVAyxqCEqhbJbTBl++S9CNCXzUNTwB0Z0rj/XWGaoSwUFV0m3Bv1iIx8JksNhgdKkOMt/p8ht+Ow/nfcjHKk9D8aSmUR8jB+gc2PC6fICheMY5D88RdnW8RHAg2C8i4MHuQDVZmUbGeuNmz7MiSuJVHTw2R+GZU24Zm9+K5LoQ==</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>'
+$Lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) '입찰알림시스템.lnk'
+$Edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+function Write-Log($m) { try { Add-Content -LiteralPath (Join-Path $Dir 'log.txt') -Value ((Get-Date -Format 's') + ' ' + $m) -Encoding UTF8 } catch {} }
+function Get-Bytes($u) { $w = New-Object Net.WebClient; $w.Headers.Add('Cache-Control', 'no-cache'); $w.DownloadData($u) }
+function Show-Toast($t, $b) {
+    $k = 'HKCU:\Software\Classes\AppUserModelId\Utobit.Ipchal'
+    if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }; Set-ItemProperty $k DisplayName '입찰알림시스템'; Set-ItemProperty $k IconUri (Join-Path $Dir 'icon.png')
+    [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]; [void][Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime]
+    $e = { param($x) [Security.SecurityElement]::Escape($x) }
+    $x = New-Object Windows.Data.Xml.Dom.XmlDocument
+    $x.LoadXml("<toast activationType=`"protocol`" launch=`"$Url`" duration=`"long`"><visual><binding template=`"ToastGeneric`"><text>$(& $e $t)</text><text>$(& $e $b)</text></binding></visual><actions><action content=`"목록 열기`" activationType=`"protocol`" arguments=`"$Url`"/><action content=`"닫기`" activationType=`"system`" arguments=`"dismiss`"/></actions></toast>")
+    [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('Utobit.Ipchal').Show((New-Object Windows.UI.Notifications.ToastNotification $x)); Write-Log "알림: $t"
+}
+function Set-Times($times) {
+    if (-not $times.Count) { Unregister-ScheduledTask -TaskName $Task -Confirm:$false -ErrorAction SilentlyContinue; return }
+    $tr = foreach ($t in $times) { $d = (Get-Date).Date.Add([TimeSpan]::Parse($t)); if ($d -le (Get-Date)) { $d = $d.AddDays(1) }; New-ScheduledTaskTrigger -Daily -At $d }
+    $ac = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Me`" notify"
+    $st = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
+    Register-ScheduledTask -TaskName $Task -Trigger $tr -Action $ac -Settings $st -Force | Out-Null
+}
+function Update-Self {
+    $b = Get-Bytes "$Base/bid/agent/bid.ps1"; $t = [Text.Encoding]::UTF8.GetString($b)
+    if ($t -notmatch '(?m)^\$V = (\d+)' -or [int]$Matches[1] -le $V) { return }
+    $n = $Matches[1]; $sig = [Convert]::FromBase64String([Text.Encoding]::ASCII.GetString((Get-Bytes "$Base/bid/agent/bid.sig")).Trim())
+    $rsa = New-Object Security.Cryptography.RSACryptoServiceProvider; $rsa.PersistKeyInCsp = $false; $rsa.FromXmlString($Pub)
+    if (-not $rsa.VerifyData($b, 'SHA256', $sig)) { Write-Log "새 판 $n 서명이 맞지 않아 받지 않음"; return }
+    [IO.File]::WriteAllBytes("$Me.new", $b); Move-Item -LiteralPath "$Me.new" $Me -Force; Write-Log "새 판 $n 로 바꿈"; $true
+}
+function Send-Notice([switch]$Test) {
+    $o = Get-Brief
+    $f = Join-Path $Dir 'seen.txt'; $all = @($o.N | ForEach-Object { $_.no }) + @($o.R | ForEach-Object { 'R' + $_.no })
+    $seen = if (Test-Path $f) { [IO.File]::ReadAllLines($f) } else { $all }
+    $n = @($o.N | Where-Object { $seen -notcontains $_.no }); $r = @($o.R | Where-Object { $seen -notcontains ('R' + $_.no) })
+    $today = (Get-Date).ToString('yyyy/MM/dd'); $due = @($o.N | Where-Object { $_.end -like "$today*" -and $_.end -ge (Get-Date).ToString('yyyy/MM/dd HH:mm') }).Count
+    $body = if ($n.Count) { (@($n | Select-Object -First 3 | ForEach-Object { $_.nm }) -join ' / ') } elseif ($r.Count) { '개찰: ' + (@($r | Select-Object -First 2 | ForEach-Object { $_.nm }) -join ' / ') } else { '직전 알림 이후 새로 올라온 것이 없습니다.' }
+    if (((Get-Date) - [datetime]$o.at).TotalHours -gt 26) { $body = "나라장터 조회가 $($o.at) 이후 멈춰 있습니다." }
+    Show-Toast ("새 공고 $($n.Count)건, 새 개찰 $($r.Count)건" + $(if ($due) { ", 오늘 마감 ${due}건" })) $body
+    if (-not $Test) { [IO.File]::WriteAllLines($f, [string[]]$all) }
+}
+function Get-Brief { [Text.Encoding]::UTF8.GetString((Get-Bytes "$Base/.netlify/functions/bid?r=brief")) | ConvertFrom-Json }
+function Start-Tray { Start-Process powershell.exe -ArgumentList "-NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Me`" tray" -WindowStyle Hidden }
+function Open-App([switch]$Small) {
+    $to = $Url; $mf = Join-Path $Dir 'my.txt'; if (Test-Path $mf) { $to += '#my=' + [Uri]::EscapeDataString([IO.File]::ReadAllText($mf).Trim()) }
+    if (-not $Edge) { Start-Process $to; return }
+    $a = "--app=$to --user-data-dir=`"$Dir\web`" --no-first-run"
+    if ($Small) { $w = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea; $h = [Math]::Min(780, $w.Height - 24); $a += " --window-size=460,$h --window-position=$($w.Right - 472),$($w.Bottom - $h - 12)" }
+    Start-Process $Edge -ArgumentList $a
+}
+function Get-AppWindow { Get-Process msedge -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like '*입찰알림시스템*' } }
+function Start-TrayLoop {
+    $mx = New-Object Threading.Mutex $false, 'Local\ipchal_tray'; if (-not $mx.WaitOne(3000)) { return }
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    $script:ni = New-Object Windows.Forms.NotifyIcon; $ni.Icon = New-Object Drawing.Icon (Join-Path $Dir 'icon.ico'), 32, 32; $ni.Text = '입찰알림시스템'
+    $m = New-Object Windows.Forms.ContextMenuStrip
+    [void]$m.Items.Add('열기', $null, { Open-App }); [void]$m.Items.Add('지금 알림 보기', $null, { try { Send-Notice -Test } catch { Write-Log "$_" } })
+    [void]$m.Items.Add('아이콘 끄기', $null, { $ni.Visible = $false; [Windows.Forms.Application]::ExitThread() }); $ni.ContextMenuStrip = $m
+    $ni.add_MouseClick({ if ($_.Button -eq 'Left') { $w = @(Get-AppWindow); if ($w.Count) { $w | ForEach-Object { [void]$_.CloseMainWindow() } } else { Open-App -Small } } })
+    $script:tick = {
+        try { $o = Get-Brief; $d = (Get-Date).ToString('yyyy/MM/dd'); $ni.Text = "입찰알림시스템`n접수 중 $(@($o.N).Count)건, 오늘 마감 $(@($o.N | Where-Object { $_.end -like "$d*" }).Count)건" } catch { Write-Log "트레이 갱신 실패: $_" }
+        try { if (Update-Self) { $ni.Visible = $false; $script:again = $true; [Windows.Forms.Application]::ExitThread() } } catch { Write-Log "새 판 확인 실패: $_" }
+    }
+    $tm = New-Object Windows.Forms.Timer; $tm.Interval = 1800000; $tm.add_Tick({ & $script:tick }); $script:again = $false
+    $ni.Visible = $true; & $script:tick; if (-not $script:again) { $tm.Start(); [Windows.Forms.Application]::Run() }
+    $ni.Dispose(); $mx.ReleaseMutex(); if ($script:again) { Start-Tray }
+}
+function Get-Times($s) { @([regex]::Matches($s, '(?<!\d)([01]\d|2[0-3]):?([0-5]\d)(?!\d)') | ForEach-Object { $_.Groups[1].Value + ':' + $_.Groups[2].Value } | Sort-Object -Unique | Select-Object -First 12) }
+try {
+    if ($Cmd -eq 'install') {
+        New-Item -ItemType Directory -Force $Dir | Out-Null; if ($PSCommandPath -ne $Me) { Copy-Item -LiteralPath $PSCommandPath $Me -Force }
+        foreach ($i in 'icon.png', 'icon.ico') { [IO.File]::WriteAllBytes((Join-Path $Dir $i), (Get-Bytes "$Base/bid/$i")) }
+        $k = 'HKCU:\Software\Classes\ipchal'; New-Item "$k\shell\open\command" -Force | Out-Null; Set-ItemProperty $k '(default)' 'URL:입찰알림시스템'; Set-ItemProperty $k 'URL Protocol' ''
+        Set-ItemProperty "$k\shell\open\command" '(default)' "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Me`" url `"%1`""
+        if ($My) { [IO.File]::WriteAllText((Join-Path $Dir 'my.txt'), $My) }; $to = $Url + $(if ($My) { '#my=' + [Uri]::EscapeDataString($My) }); $c = (New-Object -ComObject WScript.Shell).CreateShortcut($Lnk)
+        if ($Edge) { $c.TargetPath = $Edge; $c.Arguments = "--app=$to --user-data-dir=`"$Dir\web`" --no-first-run" } else { $c.TargetPath = "$env:WINDIR\explorer.exe"; $c.Arguments = "`"$to`"" }
+        $c.IconLocation = (Join-Path $Dir 'icon.ico'); $c.Save()
+        $t = Get-Times $Arg; if (-not $t.Count) { $t = @('08:30', '13:30', '17:00') }; Set-Times $t
+        Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' 'ipchal' "powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Me`" tray"; Start-Tray
+        Show-Toast '설치했습니다' "매일 $($t -join ', ')에 알립니다. 시각은 프로그램의 '알림' 화면에서 바꿉니다."
+    }
+    elseif ($Cmd -eq 'url') {
+        if ($Arg -match '^ipchal:/*test/?$') { Send-Notice -Test }
+        elseif ($Arg -match '^ipchal:/*set=([0-9,]*)/?$') { $t = Get-Times ($Matches[1] -replace ',', ' '); Set-Times $t; Show-Toast '알림시간을 바꿨습니다' $(if ($t.Count) { "매일 $($t -join ', ')에 알립니다." } else { '알림을 껐습니다.' }) }
+    }
+    elseif ($Cmd -eq 'notify') { try { [void](Update-Self) } catch { Write-Log "새 판 확인 실패: $_" }; Send-Notice }
+    elseif ($Cmd -eq 'tray') { Start-TrayLoop }
+    elseif ($Cmd -eq 'uninstall') { Set-Times @(); Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' 'ipchal' -ErrorAction SilentlyContinue; Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like "*$Me*tray*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }; Remove-Item 'HKCU:\Software\Classes\ipchal', 'HKCU:\Software\Classes\AppUserModelId\Utobit.Ipchal' -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item -LiteralPath $Lnk, $Dir -Recurse -Force -ErrorAction SilentlyContinue }
+} catch { Write-Log "$Cmd 실패: $_"; if ($Cmd -eq 'install') { Add-Type -AssemblyName System.Windows.Forms; [void][Windows.Forms.MessageBox]::Show("설치하지 못했습니다: $_", '입찰알림시스템') }; exit 1 }
