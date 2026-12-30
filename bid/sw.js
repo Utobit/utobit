@@ -1,0 +1,4 @@
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
+self.addEventListener("push", e => { let d = {}; try { d = e.data.json(); } catch {} e.waitUntil(self.registration.showNotification(d.title || "입찰알림시스템", { body: d.body || "", icon: "/bid/icon-192.png", badge: "/bid/icon-192.png" })); });
+self.addEventListener("notificationclick", e => { e.notification.close(); e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(L => { const c = L.find(x => new URL(x.url).pathname.startsWith("/bid/")); return c ? c.focus() : self.clients.openWindow("/bid/"); })); });
