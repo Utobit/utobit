@@ -68,7 +68,7 @@ export async function fetchBidders(key, data, miss, limit, until) {
 // PC 자료(win)는 덮어쓰고, 서버 조회분은 빈 곳만 채운다. 새로 들어온 것은 알림 후보로 돌려준다.
 export function merge(cur, inc, win) {
   const N = new Map(cur.N.map(o => [o.no, o])), rk = o => o.no + "|" + o.at + "|" + o.st, R = new Map(cur.R.map(o => [rk(o), o])), ev = [], old = kst(3), full = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== "" && v != null));
-  for (const o of inc.N) { const p = N.get(o.no); if (!p && o.at >= old && !/취소/.test(o.st)) ev.push({ id: o.no, k: "N", nm: (o.pq ? "[PQ] " : "") + o.nm, org: o.org, end: o.due || o.end }); N.set(o.no, p ? (win ? { ...p, ...full(o) } : { ...o, ...full(p) }) : o); }
+  for (const o of inc.N) { const p = N.get(o.no); if (!p && o.at >= old && !/취소/.test(o.st) && !(o.cu && o.cu !== o.no && N.has(o.cu))) ev.push({ id: o.no, k: "N", nm: (o.pq ? "[PQ] " : "") + o.nm, org: o.org, end: o.due || o.end }); N.set(o.no, p ? (win ? { ...p, ...full(o) } : { ...o, ...full(p) }) : o); }
   for (const o of inc.R) { const p = R.get(rk(o)); if (!p || win) R.set(rk(o), p ? { ...p, ...full(o) } : o); }
   const by = (a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : 0, B = { ...cur.B }; for (const k in inc.B || {}) if (inc.B[k]?.length) B[k] = inc.B[k];
   // 개찰 알림은 참가업체 명단이 처음 들어온 때 만든다. 받는 쪽 회사가 명단에 있을 때만 보낸다(plan).
@@ -79,8 +79,8 @@ export function merge(cur, inc, win) {
   const t = Date.now(); return { data: d, ev: ev.map(e => ({ ...e, ts: t, c: cOnly(e) })) };
 }
 export function brief(d) {
-  const now = kst().replace(/-/g, "/"), old = kst(14).slice(0, 10), ours = o => !/취소/.test(o.st) && !cOnly(o);
-  return { at: d.at, N: d.N.filter(o => ours(o) && ((o.due || o.end).length > 5 ? (o.due || o.end) > now : o.at >= old)).sort((a, b) => (a.pq || 0) - (b.pq || 0)).map(o => ({ no: o.no, nm: (o.pq ? "[PQ] " : "") + o.nm, org: o.org, end: o.due || o.end })), R: d.R.filter(o => o.st === "개찰완료" && ours(o) && o.at >= old).map(o => ({ no: o.no, nm: o.nm })) };
+  const now = kst().replace(/-/g, "/"), old = kst(14).slice(0, 10), dup = new Set(d.N.filter(o => o.cu && o.cu !== o.no).map(o => o.cu)), ours = o => !dup.has(o.no) && !/취소/.test(o.st) && !cOnly(o);
+  return { at: d.at, N: d.N.filter(o => ours(o) && ((o.due || o.end).length > 5 ? (o.due || o.end).padEnd(16, " 23:59") > now : o.at >= old)).sort((a, b) => (a.pq || 0) - (b.pq || 0)).map(o => ({ no: o.no, nm: (o.pq ? "[PQ] " : "") + o.nm, org: o.org, end: o.due || o.end })), R: d.R.filter(o => o.st === "개찰완료" && ours(o) && o.at >= old).map(o => ({ no: o.no, nm: o.nm })) };
 }
 // 업체별 최근 14일 참가 결과. PC 알림이 r=mine 으로 자기 회사 것만 받아 간다.
 export function mine(d) {
